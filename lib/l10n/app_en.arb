@@ -1,0 +1,211 @@
+{
+  "@@locale": "en",
+  "appTitle": "Personal Finance Tracking",
+  "@appTitle": {
+    "description": "Application title"
+  },
+  "navHome": "Home",
+  "navActivity": "Activity",
+  "navGroups": "Groups",
+  "navProfile": "Profile",
+  "quickAddTooltip": "Quick Add Transaction",
+
+  "commonClose": "Close",
+  "commonCurrency": "Currency",
+  "commonAmount": "Amount",
+  "commonGeneral": "General",
+  "commonCategory": "Category",
+  "commonGroup": "Group",
+  "commonPersonal": "Personal",
+  "commonShared": "Shared",
+  "commonToday": "Today",
+  "commonYesterday": "Yesterday",
+  "commonUntitledTransaction": "Untitled transaction",
+
+  "catFood": "Food & Dining",
+  "catTransport": "Transport",
+  "catShopping": "Shopping",
+  "catBills": "Bills & Utilities",
+  "catTravel": "Travel & Stay",
+  "catSalary": "Salary",
+  "catFreelance": "Freelance",
+
+  "homeGreeting": "Hi, {name}",
+  "@homeGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeSubtitle": "Personal Finance Overview",
+  "homeActiveGroupsSection": "Active Travel & Event Groups",
+  "homeAllGroups": "All groups",
+  "homeNoGroupsTitle": "No travel or event groups yet",
+  "homeNoGroupsSubtitle": "Create a group to set a budget and track live remaining money.",
+  "homeGoToGroups": "Go to Groups",
+  "homeOverBudget": "Over budget",
+  "homeRemaining": "Remaining",
+  "homeOfBudget": "of {amount}",
+  "@homeOfBudget": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "homeRecentActivity": "Recent Activity",
+  "homeSeeAll": "See all",
+  "homeNoTxTitle": "No transactions yet",
+  "homeNoTxSubtitle": "Tap + to record your first daily expense or revenue.",
+  "homeAddTransaction": "Add Transaction",
+  "homePrevMonth": "Previous month",
+  "homeNextMonth": "Next month",
+  "homeNetSavings": "Net Savings",
+  "homeSavedRate": "{rate}% saved",
+  "@homeSavedRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "homeRevenue": "Revenue",
+  "homeSpending": "Spending",
+  "homeIncludeGroupSpending": "Include Travel / Group spending",
+
+  "txTitle": "Transactions",
+  "txSearchHint": "Search notes, categories, groups, currency...",
+  "txFilterAll": "All",
+  "txFilterDaily": "Daily",
+  "txFilterGroup": "Travel / Group",
+  "txFilterIncome": "Income",
+  "txEmptyTitle": "No matching transactions",
+  "txEmptySubtitle": "Try clearing your search or selecting a different filter.",
+  "txResetFilters": "Reset filters",
+
+  "quickAddTitle": "New Entry",
+  "txTypeExpense": "Expense",
+  "txTypeIncome": "Income",
+  "scopeDailyUse": "Daily Use",
+  "scopeTravelGroup": "Travel / Group",
+  "fieldTravelGroup": "Travel / Event Group",
+  "validationAmountPositive": "Enter an amount > 0",
+  "validationFxRatePositive": "Enter a valid FX rate > 0",
+  "quickAddFxPreview": "Locked FX Rate Preview",
+  "quickAddExchangeRateTo": "Exchange Rate → {currency}",
+  "@quickAddExchangeRateTo": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "quickAddDateLabel": "Date: {date}",
+  "@quickAddDateLabel": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldNoteLabel": "Note / Description",
+  "fieldNoteHint": "e.g., Dinner at Shibuya or Monthly salary",
+  "btnSaveTransaction": "Save Transaction",
+  "snackSelectGroupFirst": "Create or select a travel/event group first.",
+  "snackTransactionSaved": "Transaction saved",
+
+  "groupsTitle": "Travel & Event Groups",
+  "groupsNewButton": "New Group",
+  "groupsCreateSheetTitle": "New Travel / Event Group",
+  "fieldGroupName": "Group Name",
+  "fieldGroupNameHint": "e.g., Korea Autumn Trip",
+  "validationGroupName": "Enter a group name",
+  "fieldDescriptionOptional": "Description (optional)",
+  "fieldDescriptionHint": "Flights, hotels, and dining",
+  "fieldStartingBudget": "Starting Money (Budget)",
+  "validationBudgetPositive": "Enter budget > 0",
+  "groupsIncludeMonthlyTitle": "Include in Monthly Review",
+  "groupsIncludeMonthlySubtitle": "Count group expenses toward monthly total spending",
+  "btnCreateGroup": "Create Group",
+  "groupsEmptyTitle": "No groups yet",
+  "groupsEmptySubtitle": "Key in a starting budget for a trip or event to track live remaining money.",
+  "groupsSharedCount": "Shared · {count}",
+  "@groupsSharedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupsOverBudgetTitle": "Over Budget",
+  "groupsRemainingMoney": "Remaining Money",
+  "groupsPercentUsed": "{percent}% used",
+  "@groupsPercentUsed": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "groupDetailNotFoundTitle": "Group not found",
+  "groupDetailNotFoundSubtitle": "This travel or event group may have been removed.",
+  "groupDetailAddExpense": "Add Expense",
+  "groupDetailOverBudgetBy": "Over Budget By",
+  "groupDetailStartingMoney": "Starting Money",
+  "groupDetailTotalSpent": "Total Spent",
+  "groupDetailSplitSummary": "Shared Split Summary",
+  "groupDetailMemberPaidShare": "Paid {paid} · Share {share}",
+  "@groupDetailMemberPaidShare": {
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "groupDetailGetsBack": "Gets back",
+  "groupDetailOwes": "Owes",
+  "groupDetailExpensesCount": "Group Expenses ({count})",
+  "@groupDetailExpensesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupDetailNoExpensesTitle": "No expenses in this group yet",
+  "groupDetailNoExpensesSubtitle": "Tap \"Add Expense\" to record your first cost.",
+
+  "settingsMonthlyBudgets": "Monthly Category Budgets",
+  "settingsPreferences": "Preferences",
+  "settingsBaseCurrency": "Home / Base Currency",
+  "settingsLanguage": "Language",
+  "languageEnglish": "English",
+  "languageChinese": "中文",
+  "settingsAppearance": "Appearance",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "btnSignOut": "Sign Out",
+
+  "loginWelcomeBack": "Welcome back",
+  "loginSubtitle": "Track everyday spending, monthly savings, and travel groups.",
+  "fieldEmail": "Email",
+  "validationValidEmail": "Enter a valid email address",
+  "fieldPassword": "Password",
+  "validationPasswordMin": "Password must be at least 6 characters",
+  "btnSignIn": "Sign In",
+  "loginNewHere": "New here?",
+  "btnCreateAccountLink": "Create account",
+  "registerTitle": "Create your account",
+  "registerSubtitle": "Set your home currency to start tracking multi-currency finances.",
+  "fieldFullName": "Full Name",
+  "validationEnterYourName": "Enter your name",
+  "validationUseMinChars": "Use at least 6 characters",
+  "btnCreateAccount": "Create Account",
+  "registerHaveAccount": "Already have an account?",
+  "btnSignInLink": "Sign in"
+}
