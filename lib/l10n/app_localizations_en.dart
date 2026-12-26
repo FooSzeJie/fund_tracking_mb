@@ -16,19 +16,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navHome => 'Home';
 
   @override
-  String get navActivity => 'Activity';
+  String get navGroups => 'Groups';
 
   @override
-  String get navGroups => 'Groups';
+  String get navActivity => 'Activity';
 
   @override
   String get navProfile => 'Profile';
 
   @override
-  String get quickAddTooltip => 'Quick Add Transaction';
+  String get quickAddTooltip => 'Add Expense';
 
   @override
   String get commonClose => 'Close';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get commonSave => 'Save';
+
+  @override
+  String get commonEdit => 'Edit';
+
+  @override
+  String get commonDelete => 'Delete';
+
+  @override
+  String get commonAdd => 'Add';
+
+  @override
+  String get commonReset => 'Reset';
 
   @override
   String get commonCurrency => 'Currency';
@@ -37,10 +55,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonAmount => 'Amount';
 
   @override
-  String get commonGeneral => 'General';
+  String get commonCategory => 'Category';
 
   @override
-  String get commonCategory => 'Category';
+  String get commonPaymentMethod => 'Payment Method';
 
   @override
   String get commonGroup => 'Group';
@@ -58,28 +76,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonYesterday => 'Yesterday';
 
   @override
-  String get commonUntitledTransaction => 'Untitled transaction';
+  String get commonUntitledExpense => 'Untitled expense';
 
   @override
-  String get catFood => 'Food & Dining';
+  String get commonSystemDefault => 'System Default';
+
+  @override
+  String get commonCustom => 'Custom';
+
+  @override
+  String get commonCopy => 'Copy';
+
+  @override
+  String get commonCopied => 'Copied to clipboard';
+
+  @override
+  String get catFoodBeverage => 'Food & Beverage';
+
+  @override
+  String get catItem => 'Item';
+
+  @override
+  String get catGame => 'Game';
+
+  @override
+  String get catNetworkFee => 'Network Fee';
 
   @override
   String get catTransport => 'Transport';
 
   @override
-  String get catShopping => 'Shopping';
+  String get catBills => 'Bills';
 
   @override
-  String get catBills => 'Bills & Utilities';
+  String get catOther => 'Other';
 
   @override
-  String get catTravel => 'Travel & Stay';
+  String get pmCash => 'Cash';
 
   @override
-  String get catSalary => 'Salary';
+  String get pmTng => 'TNG';
 
   @override
-  String get catFreelance => 'Freelance';
+  String get pmDebitCard => 'Debit Card';
+
+  @override
+  String get pmCreditCard => 'Credit Card';
+
+  @override
+  String get pmOther => 'Other';
 
   @override
   String homeGreeting(String name) {
@@ -87,50 +132,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get homeSubtitle => 'Personal Finance Overview';
-
-  @override
-  String get homeActiveGroupsSection => 'Active Travel & Event Groups';
-
-  @override
-  String get homeAllGroups => 'All groups';
-
-  @override
-  String get homeNoGroupsTitle => 'No travel or event groups yet';
-
-  @override
-  String get homeNoGroupsSubtitle =>
-      'Create a group to set a budget and track live remaining money.';
-
-  @override
-  String get homeGoToGroups => 'Go to Groups';
-
-  @override
-  String get homeOverBudget => 'Over budget';
-
-  @override
-  String get homeRemaining => 'Remaining';
-
-  @override
-  String homeOfBudget(String amount) {
-    return 'of $amount';
-  }
-
-  @override
-  String get homeRecentActivity => 'Recent Activity';
-
-  @override
-  String get homeSeeAll => 'See all';
-
-  @override
-  String get homeNoTxTitle => 'No transactions yet';
-
-  @override
-  String get homeNoTxSubtitle =>
-      'Tap + to record your first daily expense or revenue.';
-
-  @override
-  String get homeAddTransaction => 'Add Transaction';
+  String get homeSubtitle => 'Monthly Daily Spending Review';
 
   @override
   String get homePrevMonth => 'Previous month';
@@ -139,7 +141,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNextMonth => 'Next month';
 
   @override
-  String get homeNetSavings => 'Net Savings';
+  String get homePrevPeriod => 'Previous period';
+
+  @override
+  String get homeNextPeriod => 'Next period';
+
+  @override
+  String get homePickDateTooltip => 'Select date or range';
+
+  @override
+  String get periodDay => 'Day';
+
+  @override
+  String get periodWeek => 'Week';
+
+  @override
+  String get periodMonth => 'Month';
+
+  @override
+  String get periodRange => 'Range';
+
+  @override
+  String get homeTotalSaved => 'Total Saved';
 
   @override
   String homeSavedRate(String rate) {
@@ -147,34 +170,120 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get homeRevenue => 'Revenue';
+  String get homeMonthlyRevenue => 'Monthly Revenue';
 
   @override
-  String get homeSpending => 'Spending';
+  String get homeTotalSpending => 'Total Spending';
 
   @override
-  String get homeIncludeGroupSpending => 'Include Travel / Group spending';
+  String get homeDefaultBadge => 'Default';
 
   @override
-  String get txTitle => 'Transactions';
+  String get homeCustomBadge => 'Custom';
 
   @override
-  String get txSearchHint => 'Search notes, categories, groups, currency...';
+  String get homeDailyOnlyHint =>
+      'Daily spending only · Travel groups are tracked separately';
+
+  @override
+  String get homeAllocationLabel => 'Revenue allocation';
+
+  @override
+  String homeAllocationSpent(String rate) {
+    return '$rate% spent';
+  }
+
+  @override
+  String get homeCategoryBreakdown => 'Spending by Category';
+
+  @override
+  String get homeTapCategoryHint => 'Tap a category for details';
+
+  @override
+  String homeCategoryItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeCategoryDetailSubtitle(String month, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count expenses',
+      one: '1 expense',
+    );
+    return '$month · $_temp0';
+  }
+
+  @override
+  String get homeNoCategorySpendingTitle => 'No daily spending this month';
+
+  @override
+  String get homeNoCategorySpendingSubtitle =>
+      'Tap + to record an everyday expense and see your category breakdown.';
+
+  @override
+  String get homeRecentDailyActivity => 'Recent Daily Activity';
+
+  @override
+  String get homeSeeAll => 'See all';
+
+  @override
+  String get homeAddExpense => 'Add Expense';
+
+  @override
+  String revenueEditMonthTitle(String month) {
+    return 'Monthly Revenue ($month)';
+  }
+
+  @override
+  String revenueAmountLabel(String currency) {
+    return 'Revenue Amount ($currency)';
+  }
+
+  @override
+  String get revenueNoteLabel => 'Note (optional)';
+
+  @override
+  String get revenueNoteHint => 'e.g., Includes year-end bonus';
+
+  @override
+  String revenueResetToDefault(String amount) {
+    return 'Use Default ($amount)';
+  }
+
+  @override
+  String get revenueUpdatedSnack => 'Monthly revenue updated';
+
+  @override
+  String get revenueRevertedSnack => 'Reverted to default monthly revenue';
+
+  @override
+  String get validationNonNegativeAmount => 'Enter an amount >= 0';
+
+  @override
+  String get txTitle => 'Daily Activity';
+
+  @override
+  String get txSearchHint => 'Search notes, categories, payment methods...';
 
   @override
   String get txFilterAll => 'All';
 
   @override
-  String get txFilterDaily => 'Daily';
+  String get txFilterByCategory => 'Category';
 
   @override
-  String get txFilterGroup => 'Travel / Group';
+  String get txFilterByPaymentMethod => 'Payment';
 
   @override
-  String get txFilterIncome => 'Income';
-
-  @override
-  String get txEmptyTitle => 'No matching transactions';
+  String get txEmptyTitle => 'No matching daily expenses';
 
   @override
   String get txEmptySubtitle =>
@@ -184,16 +293,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txResetFilters => 'Reset filters';
 
   @override
-  String get quickAddTitle => 'New Entry';
+  String get txDeletedSnack => 'Expense deleted';
 
   @override
-  String get txTypeExpense => 'Expense';
+  String get commonAllCategories => 'All Categories';
 
   @override
-  String get txTypeIncome => 'Income';
+  String get commonAllPaymentMethods => 'All Methods';
 
   @override
-  String get scopeDailyUse => 'Daily Use';
+  String get deleteExpenseConfirmTitle => 'Delete expense?';
+
+  @override
+  String get deleteExpenseConfirmBody =>
+      'This spending record will be removed.';
+
+  @override
+  String get txDetailTitle => 'Expense Details';
+
+  @override
+  String get txDetailScopeLabel => 'Ledger Scope';
+
+  @override
+  String get txDetailDateLabel => 'Date';
+
+  @override
+  String get txDetailNoteLabel => 'Note';
+
+  @override
+  String get txDetailNoNote => 'No note added';
+
+  @override
+  String get txDetailLockedRateLabel => 'Locked Exchange Rate';
+
+  @override
+  String get txDetailGroupAmountLabel => 'Group Currency Amount';
+
+  @override
+  String get txDetailNotFoundTitle => 'Expense not found';
+
+  @override
+  String get txDetailNotFoundSubtitle =>
+      'This expense record may have been deleted.';
+
+  @override
+  String get quickAddTitle => 'Add Expense';
+
+  @override
+  String get quickAddEditTitle => 'Edit Expense';
+
+  @override
+  String get scopeDailyUse => 'Daily Spending';
 
   @override
   String get scopeTravelGroup => 'Travel / Group';
@@ -208,11 +358,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get validationFxRatePositive => 'Enter a valid FX rate > 0';
 
   @override
-  String get quickAddFxPreview => 'Locked FX Rate Preview';
+  String get quickAddFxPreview => 'Home Currency Equivalent';
 
   @override
-  String quickAddExchangeRateTo(String currency) {
-    return 'Exchange Rate → $currency';
+  String quickAddExchangeRateTo(String from, String to) {
+    return 'Exchange Rate (1 $from → $to)';
   }
 
   @override
@@ -221,35 +371,54 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get fieldNoteLabel => 'Note / Description';
+  String get fieldNoteLabel => 'Note (optional)';
 
   @override
-  String get fieldNoteHint => 'e.g., Dinner at Shibuya or Monthly salary';
+  String get fieldNoteHint => 'e.g., Chicken rice & iced tea';
 
   @override
-  String get btnSaveTransaction => 'Save Transaction';
+  String get btnSaveExpense => 'Save Expense';
+
+  @override
+  String get btnUpdateExpense => 'Update Expense';
 
   @override
   String get snackSelectGroupFirst =>
-      'Create or select a travel/event group first.';
+      'Create or join a travel/event group first.';
 
   @override
-  String get snackTransactionSaved => 'Transaction saved';
+  String get snackExpenseSaved => 'Expense saved';
+
+  @override
+  String get snackExpenseUpdated => 'Expense updated';
 
   @override
   String get groupsTitle => 'Travel & Event Groups';
 
   @override
-  String get groupsNewButton => 'New Group';
+  String get groupsSeparateNote =>
+      'Strictly separate from Daily Spending & Monthly View';
+
+  @override
+  String get groupsNewButton => 'New';
+
+  @override
+  String get groupsJoinButton => 'Join';
+
+  @override
+  String get groupsConverterTooltip => 'Currency Converter';
 
   @override
   String get groupsCreateSheetTitle => 'New Travel / Event Group';
 
   @override
+  String get groupsEditSheetTitle => 'Edit Travel / Event Group';
+
+  @override
   String get fieldGroupName => 'Group Name';
 
   @override
-  String get fieldGroupNameHint => 'e.g., Korea Autumn Trip';
+  String get fieldGroupNameHint => 'e.g., Singapore Trip 2026';
 
   @override
   String get validationGroupName => 'Enter a group name';
@@ -261,27 +430,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fieldDescriptionHint => 'Flights, hotels, and dining';
 
   @override
-  String get fieldStartingBudget => 'Starting Money (Budget)';
+  String get fieldStartingBudget => 'Starting Budget';
 
   @override
   String get validationBudgetPositive => 'Enter budget > 0';
 
   @override
-  String get groupsIncludeMonthlyTitle => 'Include in Monthly Review';
-
-  @override
-  String get groupsIncludeMonthlySubtitle =>
-      'Count group expenses toward monthly total spending';
-
-  @override
   String get btnCreateGroup => 'Create Group';
 
   @override
-  String get groupsEmptyTitle => 'No groups yet';
+  String get btnUpdateGroup => 'Update Group';
+
+  @override
+  String get groupsCreatedSnack => 'Group created';
+
+  @override
+  String get groupsUpdatedSnack => 'Group updated';
+
+  @override
+  String get groupsDeletedSnack => 'Group deleted';
+
+  @override
+  String groupsMoreOptionsTooltip(String name) {
+    return 'More options for $name';
+  }
+
+  @override
+  String get groupsHideAction => 'Hide group';
+
+  @override
+  String get groupsShowAction => 'Show group';
+
+  @override
+  String deleteGroupConfirmTitle(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String deleteGroupConfirmBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count expenses',
+      one: '1 expense',
+      zero: '0 expenses',
+    );
+    return 'This will delete the group and its $_temp0. Daily spending and Monthly View are not affected.';
+  }
+
+  @override
+  String get groupsEmptyTitle => 'No travel or event groups yet';
 
   @override
   String get groupsEmptySubtitle =>
-      'Key in a starting budget for a trip or event to track live remaining money.';
+      'Create a personal or shared group with a starting budget, or join with an invitation number.';
 
   @override
   String groupsSharedCount(int count) {
@@ -300,6 +502,116 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String groupsHomeSpentLabel(String amount) {
+    return 'Actual spent: $amount';
+  }
+
+  @override
+  String get groupsSortLatestUpdated => 'Latest Updated';
+
+  @override
+  String get groupsSortLastTouched => 'Last Opened';
+
+  @override
+  String get groupsSortCustomOrder => 'Custom Order';
+
+  @override
+  String get groupsManageButton => 'Manage';
+
+  @override
+  String groupsManageWithHidden(int count) {
+    return 'Manage ($count hidden)';
+  }
+
+  @override
+  String get groupsManageSheetTitle => 'Sort & Visibility';
+
+  @override
+  String get groupsManageSheetSubtitle =>
+      'Choose how groups are ordered, filter by type, or hide trips you do not want to view right now.';
+
+  @override
+  String get groupsFilterTypeLabel => 'Group Type';
+
+  @override
+  String get groupsShowHiddenTitle => 'Show hidden groups';
+
+  @override
+  String get groupsShowHiddenSubtitle =>
+      'Preview hidden trips dimmed in the list';
+
+  @override
+  String get groupsSequenceVisibilityTitle => 'Sequence & Visibility';
+
+  @override
+  String get groupsSequenceVisibilityHint =>
+      'Drag or use arrows for Custom Order · Toggle switch to show or hide';
+
+  @override
+  String get groupsHiddenBadge => 'Hidden';
+
+  @override
+  String get groupsVisibleLabel => 'Visible';
+
+  @override
+  String get groupsFilteredEmptyTitle => 'No matching groups shown';
+
+  @override
+  String get groupsFilteredEmptySubtitle =>
+      'All groups are hidden or filtered out. Adjust visibility or show all groups to view them again.';
+
+  @override
+  String get groupsFilteredEmptyAction => 'Manage Visibility';
+
+  @override
+  String get groupsShowAllAction => 'Show All Groups';
+
+  @override
+  String groupsMoveUpTooltip(String name) {
+    return 'Move $name up';
+  }
+
+  @override
+  String groupsMoveDownTooltip(String name) {
+    return 'Move $name down';
+  }
+
+  @override
+  String groupsVisibilityToggleLabel(String name) {
+    return 'Show $name';
+  }
+
+  @override
+  String get joinGroupTitle => 'Join Shared Group';
+
+  @override
+  String get joinGroupSubtitle =>
+      'Enter the 6-digit invitation number shared by the group owner. (Demo code: 739204)';
+
+  @override
+  String get joinGroupCodeLabel => 'Invitation Number';
+
+  @override
+  String get joinGroupCodeHint => 'e.g., 739204';
+
+  @override
+  String get joinGroupCodeInvalid => 'Enter a valid invitation number';
+
+  @override
+  String get joinGroupAction => 'Join Group';
+
+  @override
+  String get joinGroupSuccess => 'Joined shared group';
+
+  @override
+  String get joinGroupAlreadyMember =>
+      'You are already a member of this group.';
+
+  @override
+  String get joinGroupNotFound =>
+      'No shared group found for that invitation number.';
+
+  @override
   String get groupDetailNotFoundTitle => 'Group not found';
 
   @override
@@ -313,10 +625,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get groupDetailOverBudgetBy => 'Over Budget By';
 
   @override
-  String get groupDetailStartingMoney => 'Starting Money';
+  String get groupDetailOverBudgetPill => 'Over budget';
+
+  @override
+  String get groupDetailStartingMoney => 'Starting Budget';
 
   @override
   String get groupDetailTotalSpent => 'Total Spent';
+
+  @override
+  String groupDetailHomeCurrencySummary(String currency) {
+    return 'Home Currency ($currency)';
+  }
+
+  @override
+  String get groupDetailInviteNumber => 'Invitation Number';
+
+  @override
+  String get groupDetailInviteHint => 'Share this number so others can join';
+
+  @override
+  String get groupDetailRegenerateCode => 'New Code';
+
+  @override
+  String get groupDetailCodeRegenerated => 'Invitation number regenerated';
 
   @override
   String get groupDetailSplitSummary => 'Shared Split Summary';
@@ -342,10 +674,143 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupDetailNoExpensesSubtitle =>
-      'Tap \"Add Expense\" to record your first cost.';
+      'Tap \"Add Expense\" to record your first travel cost.';
 
   @override
-  String get settingsMonthlyBudgets => 'Monthly Category Budgets';
+  String get converterTitle => 'Travel Currency Converter';
+
+  @override
+  String get converterSubtitle =>
+      'Quickly check how much foreign spending costs in your home currency.';
+
+  @override
+  String get converterFrom => 'From';
+
+  @override
+  String get converterTo => 'To';
+
+  @override
+  String get converterSwapTooltip => 'Swap currencies';
+
+  @override
+  String converterRateLabel(String from, String to) {
+    return 'Rate (1 $from → $to)';
+  }
+
+  @override
+  String get converterResultLabel => 'Converted Amount';
+
+  @override
+  String get categoriesTitle => 'Spending Categories';
+
+  @override
+  String get categoriesNewButton => 'New';
+
+  @override
+  String get categoriesCreateTitle => 'New Category';
+
+  @override
+  String get categoriesEditTitle => 'Edit Category';
+
+  @override
+  String get categoriesNameLabel => 'Category Name';
+
+  @override
+  String get categoriesNameHint => 'e.g., Pet Supplies';
+
+  @override
+  String get categoriesNameRequired => 'Enter a category name';
+
+  @override
+  String get categoriesIconLabel => 'Icon';
+
+  @override
+  String get categoriesColorLabel => 'Color';
+
+  @override
+  String get categoriesSystemSection => 'System Defaults';
+
+  @override
+  String get categoriesCustomSection => 'Your Custom Categories';
+
+  @override
+  String get categoriesCustomEmpty =>
+      'No custom categories yet. Tap + New to add your own.';
+
+  @override
+  String get categoriesSavedSnack => 'Category saved';
+
+  @override
+  String get categoriesDeletedSnack =>
+      'Category deleted (existing expenses moved to Other)';
+
+  @override
+  String get paymentMethodsTitle => 'Payment Methods';
+
+  @override
+  String get paymentMethodsSubtitle =>
+      'Selection tags only · No wallet balances or transfers';
+
+  @override
+  String get paymentMethodsNewButton => 'New';
+
+  @override
+  String get paymentMethodsCreateTitle => 'New Payment Method';
+
+  @override
+  String get paymentMethodsEditTitle => 'Edit Payment Method';
+
+  @override
+  String get paymentMethodsNameLabel => 'Method Name';
+
+  @override
+  String get paymentMethodsNameHint => 'e.g., GrabPay or Maybank QR';
+
+  @override
+  String get paymentMethodsNameRequired => 'Enter a payment method name';
+
+  @override
+  String get paymentMethodsSystemSection => 'System Defaults';
+
+  @override
+  String get paymentMethodsCustomSection => 'Your Custom Methods';
+
+  @override
+  String get paymentMethodsCustomEmpty =>
+      'No custom payment methods yet. Tap + New to add your own.';
+
+  @override
+  String get paymentMethodsSavedSnack => 'Payment method saved';
+
+  @override
+  String get paymentMethodsDeletedSnack =>
+      'Payment method deleted (existing expenses moved to Other)';
+
+  @override
+  String get profileManagementSection => 'Finance Setup';
+
+  @override
+  String get profileDefaultRevenue => 'Default Monthly Revenue';
+
+  @override
+  String get profileDefaultRevenueSubtitle =>
+      'Used automatically when a month has no custom revenue';
+
+  @override
+  String get profileEditDefaultRevenueTitle => 'Default Monthly Revenue';
+
+  @override
+  String get profileDefaultRevenueSaved => 'Default monthly revenue updated';
+
+  @override
+  String profileCategoriesSubtitle(int count) {
+    return '$count categories (defaults + custom)';
+  }
+
+  @override
+  String profilePaymentMethodsSubtitle(int count) {
+    return '$count methods · Selection only';
+  }
 
   @override
   String get settingsPreferences => 'Preferences';
@@ -373,6 +838,103 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themeDark => 'Dark';
+
+  @override
+  String get settingsAppSection => 'App';
+
+  @override
+  String get settingsCheckUpdates => 'Check for Updates';
+
+  @override
+  String settingsCurrentVersion(String version, int build) {
+    return 'Version $version ($build)';
+  }
+
+  @override
+  String get settingsCheckingUpdates => 'Checking for updates...';
+
+  @override
+  String settingsUpToDate(String version) {
+    return 'Latest version · v$version';
+  }
+
+  @override
+  String settingsUpToDateSnack(String version) {
+    return 'You are already on the latest version (v$version).';
+  }
+
+  @override
+  String get settingsLatestBadge => 'Latest';
+
+  @override
+  String get settingsCheckAction => 'Check';
+
+  @override
+  String settingsUpdateAvailableSubtitle(String version) {
+    return 'Version $version is available';
+  }
+
+  @override
+  String get settingsUpdateAction => 'Update';
+
+  @override
+  String get settingsDownloadAndInstall => 'Download & Install';
+
+  @override
+  String settingsDownloadingUpdate(String version, int percent) {
+    return 'Downloading v$version · $percent%';
+  }
+
+  @override
+  String settingsDownloadingIndeterminate(String version) {
+    return 'Downloading v$version...';
+  }
+
+  @override
+  String settingsReadyToInstallSubtitle(String version) {
+    return 'v$version downloaded · Tap to install';
+  }
+
+  @override
+  String get settingsInstallAction => 'Install';
+
+  @override
+  String get settingsInstallPermissionSubtitle =>
+      'Allow installing updates in Settings, then tap Install';
+
+  @override
+  String get settingsInstallPermissionSnack =>
+      'Enable \"Allow from this source\" in Settings, then return and tap Install.';
+
+  @override
+  String get settingsDownloadFailedSubtitle => 'Download failed · Tap to retry';
+
+  @override
+  String get settingsInstallFailedSubtitle =>
+      'Unable to open installer · Tap to retry';
+
+  @override
+  String get settingsUpdateFailedSubtitle =>
+      'Unable to check right now · Tap to retry';
+
+  @override
+  String get settingsRetryAction => 'Retry';
+
+  @override
+  String get settingsUpdateDialogTitle => 'Update Available';
+
+  @override
+  String settingsUpdateDialogBody(String latest, String current) {
+    return 'A newer version (v$latest) is available. You are currently using v$current.';
+  }
+
+  @override
+  String settingsUpdateApkSize(String size) {
+    return 'Download size: $size';
+  }
+
+  @override
+  String get settingsUpdateLater => 'Later';
 
   @override
   String get btnSignOut => 'Sign Out';
@@ -410,7 +972,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get registerSubtitle =>
-      'Set your home currency to start tracking multi-currency finances.';
+      'Set your home currency and monthly revenue to start tracking.';
 
   @override
   String get fieldFullName => 'Full Name';
@@ -429,4 +991,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get btnSignInLink => 'Sign in';
+
+  @override
+  String get showPasswordTooltip => 'Show password';
+
+  @override
+  String get hidePasswordTooltip => 'Hide password';
+
+  @override
+  String get clearSearchTooltip => 'Clear search';
+
+  @override
+  String get pickerSelectCategory => 'Select Category';
+
+  @override
+  String get pickerSearchCategoriesHint => 'Search categories...';
+
+  @override
+  String get pickerSelectPaymentMethod => 'Select Payment Method';
+
+  @override
+  String get pickerSearchPaymentMethodsHint => 'Search payment methods...';
+
+  @override
+  String get pickerNoMatches => 'No matching options found';
 }

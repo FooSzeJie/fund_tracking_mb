@@ -16,19 +16,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navHome => '首页';
 
   @override
-  String get navActivity => '明细';
+  String get navGroups => '群组';
 
   @override
-  String get navGroups => '群组';
+  String get navActivity => '明细';
 
   @override
   String get navProfile => '我的';
 
   @override
-  String get quickAddTooltip => '快速记账';
+  String get quickAddTooltip => '记一笔支出';
 
   @override
   String get commonClose => '关闭';
+
+  @override
+  String get commonCancel => '取消';
+
+  @override
+  String get commonSave => '保存';
+
+  @override
+  String get commonEdit => '编辑';
+
+  @override
+  String get commonDelete => '删除';
+
+  @override
+  String get commonAdd => '添加';
+
+  @override
+  String get commonReset => '恢复默认';
 
   @override
   String get commonCurrency => '货币';
@@ -37,10 +55,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonAmount => '金额';
 
   @override
-  String get commonGeneral => '常规';
+  String get commonCategory => '分类';
 
   @override
-  String get commonCategory => '分类';
+  String get commonPaymentMethod => '支付方式';
 
   @override
   String get commonGroup => '群组';
@@ -58,28 +76,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonYesterday => '昨天';
 
   @override
-  String get commonUntitledTransaction => '未命名交易';
+  String get commonUntitledExpense => '未命名支出';
 
   @override
-  String get catFood => '餐饮美食';
+  String get commonSystemDefault => '系统默认';
+
+  @override
+  String get commonCustom => '自定义';
+
+  @override
+  String get commonCopy => '复制';
+
+  @override
+  String get commonCopied => '已复制到剪贴板';
+
+  @override
+  String get catFoodBeverage => '餐饮美食';
+
+  @override
+  String get catItem => '物品购物';
+
+  @override
+  String get catGame => '游戏娱乐';
+
+  @override
+  String get catNetworkFee => '网络通讯';
 
   @override
   String get catTransport => '交通出行';
 
   @override
-  String get catShopping => '购物消费';
-
-  @override
   String get catBills => '账单水电';
 
   @override
-  String get catTravel => '旅行住宿';
+  String get catOther => '其他';
 
   @override
-  String get catSalary => '薪资收入';
+  String get pmCash => '现金';
 
   @override
-  String get catFreelance => '自由职业';
+  String get pmTng => 'TNG 电子钱包';
+
+  @override
+  String get pmDebitCard => '借记卡';
+
+  @override
+  String get pmCreditCard => '信用卡';
+
+  @override
+  String get pmOther => '其他';
 
   @override
   String homeGreeting(String name) {
@@ -87,48 +132,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get homeSubtitle => '个人财务总览';
-
-  @override
-  String get homeActiveGroupsSection => '进行中的旅行与活动群组';
-
-  @override
-  String get homeAllGroups => '全部群组';
-
-  @override
-  String get homeNoGroupsTitle => '暂无旅行或活动群组';
-
-  @override
-  String get homeNoGroupsSubtitle => '创建群组以设置预算并实时跟踪剩余金额。';
-
-  @override
-  String get homeGoToGroups => '前往群组';
-
-  @override
-  String get homeOverBudget => '已超支';
-
-  @override
-  String get homeRemaining => '剩余';
-
-  @override
-  String homeOfBudget(String amount) {
-    return '预算 $amount';
-  }
-
-  @override
-  String get homeRecentActivity => '近期交易';
-
-  @override
-  String get homeSeeAll => '查看全部';
-
-  @override
-  String get homeNoTxTitle => '暂无交易记录';
-
-  @override
-  String get homeNoTxSubtitle => '点击 + 记录你的第一笔日常支出或收入。';
-
-  @override
-  String get homeAddTransaction => '添加交易';
+  String get homeSubtitle => '月度日常支出总览';
 
   @override
   String get homePrevMonth => '上个月';
@@ -137,7 +141,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeNextMonth => '下个月';
 
   @override
-  String get homeNetSavings => '净储蓄';
+  String get homePrevPeriod => '上一周期';
+
+  @override
+  String get homeNextPeriod => '下一周期';
+
+  @override
+  String get homePickDateTooltip => '选择日期或区间';
+
+  @override
+  String get periodDay => '按日';
+
+  @override
+  String get periodWeek => '按周';
+
+  @override
+  String get periodMonth => '按月';
+
+  @override
+  String get periodRange => '自定义';
+
+  @override
+  String get homeTotalSaved => '本月结余';
 
   @override
   String homeSavedRate(String rate) {
@@ -145,52 +170,173 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get homeRevenue => '收入';
+  String get homeMonthlyRevenue => '月收入';
 
   @override
-  String get homeSpending => '支出';
+  String get homeTotalSpending => '总支出';
 
   @override
-  String get homeIncludeGroupSpending => '计入旅行 / 群组支出';
+  String get homeDefaultBadge => '默认';
 
   @override
-  String get txTitle => '交易明细';
+  String get homeCustomBadge => '自定义';
 
   @override
-  String get txSearchHint => '搜索备注、分类、群组或货币...';
+  String get homeDailyOnlyHint => '仅统计日常支出 · 旅行群组独立记录';
+
+  @override
+  String get homeAllocationLabel => '收入分配';
+
+  @override
+  String homeAllocationSpent(String rate) {
+    return '已花 $rate%';
+  }
+
+  @override
+  String get homeCategoryBreakdown => '分类支出统计';
+
+  @override
+  String get homeTapCategoryHint => '点击分类查看明细';
+
+  @override
+  String homeCategoryItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 笔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeCategoryDetailSubtitle(String month, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '共 $count 笔支出',
+    );
+    return '$month · $_temp0';
+  }
+
+  @override
+  String get homeNoCategorySpendingTitle => '本月暂无日常支出';
+
+  @override
+  String get homeNoCategorySpendingSubtitle => '点击 + 记录你的日常消费，查看各分类占比明细。';
+
+  @override
+  String get homeRecentDailyActivity => '近期日常支出';
+
+  @override
+  String get homeSeeAll => '查看全部';
+
+  @override
+  String get homeAddExpense => '添加支出';
+
+  @override
+  String revenueEditMonthTitle(String month) {
+    return '设置月收入 ($month)';
+  }
+
+  @override
+  String revenueAmountLabel(String currency) {
+    return '月收入金额 ($currency)';
+  }
+
+  @override
+  String get revenueNoteLabel => '备注（可选）';
+
+  @override
+  String get revenueNoteHint => '例如：包含年终奖金';
+
+  @override
+  String revenueResetToDefault(String amount) {
+    return '恢复默认 ($amount)';
+  }
+
+  @override
+  String get revenueUpdatedSnack => '已更新本月收入';
+
+  @override
+  String get revenueRevertedSnack => '已恢复默认月收入';
+
+  @override
+  String get validationNonNegativeAmount => '请输入大于或等于 0 的金额';
+
+  @override
+  String get txTitle => '日常明细';
+
+  @override
+  String get txSearchHint => '搜索备注、分类、支付方式...';
 
   @override
   String get txFilterAll => '全部';
 
   @override
-  String get txFilterDaily => '日常';
+  String get txFilterByCategory => '分类';
 
   @override
-  String get txFilterGroup => '旅行 / 群组';
+  String get txFilterByPaymentMethod => '支付方式';
 
   @override
-  String get txFilterIncome => '收入';
+  String get txEmptyTitle => '没有匹配的日常支出';
 
   @override
-  String get txEmptyTitle => '没有匹配的交易';
-
-  @override
-  String get txEmptySubtitle => '请尝试清除搜索关键词或切换筛选条件。';
+  String get txEmptySubtitle => '请尝试清除搜索词或切换筛选条件。';
 
   @override
   String get txResetFilters => '重置筛选';
 
   @override
-  String get quickAddTitle => '记一笔';
+  String get txDeletedSnack => '支出已删除';
 
   @override
-  String get txTypeExpense => '支出';
+  String get commonAllCategories => '全部分类';
 
   @override
-  String get txTypeIncome => '收入';
+  String get commonAllPaymentMethods => '全部方式';
 
   @override
-  String get scopeDailyUse => '日常消费';
+  String get deleteExpenseConfirmTitle => '删除这笔支出？';
+
+  @override
+  String get deleteExpenseConfirmBody => '该笔支出记录将被移除。';
+
+  @override
+  String get txDetailTitle => '支出详情';
+
+  @override
+  String get txDetailScopeLabel => '所属账本';
+
+  @override
+  String get txDetailDateLabel => '日期';
+
+  @override
+  String get txDetailNoteLabel => '备注';
+
+  @override
+  String get txDetailNoNote => '暂无备注';
+
+  @override
+  String get txDetailLockedRateLabel => '锁定汇率';
+
+  @override
+  String get txDetailGroupAmountLabel => '群组货币金额';
+
+  @override
+  String get txDetailNotFoundTitle => '未找到该笔支出';
+
+  @override
+  String get txDetailNotFoundSubtitle => '该笔支出记录可能已被删除。';
+
+  @override
+  String get quickAddTitle => '记一笔支出';
+
+  @override
+  String get quickAddEditTitle => '编辑支出';
+
+  @override
+  String get scopeDailyUse => '日常支出';
 
   @override
   String get scopeTravelGroup => '旅行 / 群组';
@@ -205,11 +351,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get validationFxRatePositive => '请输入大于 0 的有效汇率';
 
   @override
-  String get quickAddFxPreview => '锁定汇率预览';
+  String get quickAddFxPreview => '折合本位货币';
 
   @override
-  String quickAddExchangeRateTo(String currency) {
-    return '汇率 → $currency';
+  String quickAddExchangeRateTo(String from, String to) {
+    return '汇率 (1 $from → $to)';
   }
 
   @override
@@ -218,34 +364,52 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get fieldNoteLabel => '备注 / 说明';
+  String get fieldNoteLabel => '备注（可选）';
 
   @override
-  String get fieldNoteHint => '例如：涩谷晚餐 或 月薪';
+  String get fieldNoteHint => '例如：鸡饭与冰茶';
 
   @override
-  String get btnSaveTransaction => '保存交易';
+  String get btnSaveExpense => '保存支出';
 
   @override
-  String get snackSelectGroupFirst => '请先创建或选择一个旅行 / 活动群组。';
+  String get btnUpdateExpense => '更新支出';
 
   @override
-  String get snackTransactionSaved => '交易已保存';
+  String get snackSelectGroupFirst => '请先创建或加入一个旅行 / 活动群组。';
+
+  @override
+  String get snackExpenseSaved => '支出已保存';
+
+  @override
+  String get snackExpenseUpdated => '支出已更新';
 
   @override
   String get groupsTitle => '旅行与活动群组';
 
   @override
-  String get groupsNewButton => '新建群组';
+  String get groupsSeparateNote => '与日常支出及月度总览严格分开记录';
+
+  @override
+  String get groupsNewButton => '新建';
+
+  @override
+  String get groupsJoinButton => '加入';
+
+  @override
+  String get groupsConverterTooltip => '汇率换算';
 
   @override
   String get groupsCreateSheetTitle => '新建旅行 / 活动群组';
 
   @override
+  String get groupsEditSheetTitle => '编辑旅行 / 活动群组';
+
+  @override
   String get fieldGroupName => '群组名称';
 
   @override
-  String get fieldGroupNameHint => '例如：韩国秋季之旅';
+  String get fieldGroupNameHint => '例如：2026 新加坡之旅';
 
   @override
   String get validationGroupName => '请输入群组名称';
@@ -263,19 +427,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get validationBudgetPositive => '请输入大于 0 的预算';
 
   @override
-  String get groupsIncludeMonthlyTitle => '计入月度总览';
-
-  @override
-  String get groupsIncludeMonthlySubtitle => '将群组支出计入当月总支出';
-
-  @override
   String get btnCreateGroup => '创建群组';
 
   @override
-  String get groupsEmptyTitle => '暂无群组';
+  String get btnUpdateGroup => '更新群组';
 
   @override
-  String get groupsEmptySubtitle => '为旅行或活动设置初始预算，实时掌握剩余资金。';
+  String get groupsCreatedSnack => '群组已创建';
+
+  @override
+  String get groupsUpdatedSnack => '群组已更新';
+
+  @override
+  String get groupsDeletedSnack => '群组已删除';
+
+  @override
+  String groupsMoreOptionsTooltip(String name) {
+    return '$name 的更多操作';
+  }
+
+  @override
+  String get groupsHideAction => '隐藏群组';
+
+  @override
+  String get groupsShowAction => '显示群组';
+
+  @override
+  String deleteGroupConfirmTitle(String name) {
+    return '删除“$name”？';
+  }
+
+  @override
+  String deleteGroupConfirmBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 笔群组支出',
+    );
+    return '将删除该群组及其 $_temp0，不会影响日常支出与月度总览。';
+  }
+
+  @override
+  String get groupsEmptyTitle => '暂无旅行或活动群组';
+
+  @override
+  String get groupsEmptySubtitle => '创建个人或共享群组设置预算，或输入邀请码加入他人群组。';
 
   @override
   String groupsSharedCount(int count) {
@@ -294,6 +490,110 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String groupsHomeSpentLabel(String amount) {
+    return '折合实际花费：$amount';
+  }
+
+  @override
+  String get groupsSortLatestUpdated => '最近更新';
+
+  @override
+  String get groupsSortLastTouched => '最近查看';
+
+  @override
+  String get groupsSortCustomOrder => '自定义顺序';
+
+  @override
+  String get groupsManageButton => '管理';
+
+  @override
+  String groupsManageWithHidden(int count) {
+    return '管理 (已隐藏 $count)';
+  }
+
+  @override
+  String get groupsManageSheetTitle => '排序与显示设置';
+
+  @override
+  String get groupsManageSheetSubtitle =>
+      '设置群组排序方式、按类型筛选，或隐藏暂时不想查看的行程（不会删除记录）。';
+
+  @override
+  String get groupsFilterTypeLabel => '群组类型';
+
+  @override
+  String get groupsShowHiddenTitle => '显示已隐藏群组';
+
+  @override
+  String get groupsShowHiddenSubtitle => '在列表中以半透明方式预览已隐藏行程';
+
+  @override
+  String get groupsSequenceVisibilityTitle => '自定义顺序与显示';
+
+  @override
+  String get groupsSequenceVisibilityHint => '拖动或点击箭头调整自定义顺序 · 开关控制显示或隐藏';
+
+  @override
+  String get groupsHiddenBadge => '已隐藏';
+
+  @override
+  String get groupsVisibleLabel => '显示中';
+
+  @override
+  String get groupsFilteredEmptyTitle => '当前没有显示的群组';
+
+  @override
+  String get groupsFilteredEmptySubtitle => '群组可能已被隐藏或筛选条件无匹配项，可调整显示设置或显示全部群组。';
+
+  @override
+  String get groupsFilteredEmptyAction => '管理显示设置';
+
+  @override
+  String get groupsShowAllAction => '显示全部群组';
+
+  @override
+  String groupsMoveUpTooltip(String name) {
+    return '上移 $name';
+  }
+
+  @override
+  String groupsMoveDownTooltip(String name) {
+    return '下移 $name';
+  }
+
+  @override
+  String groupsVisibilityToggleLabel(String name) {
+    return '显示 $name';
+  }
+
+  @override
+  String get joinGroupTitle => '加入共享群组';
+
+  @override
+  String get joinGroupSubtitle => '输入群主分享的 6 位邀请码即可加入。（示例邀请码：739204）';
+
+  @override
+  String get joinGroupCodeLabel => '邀请码';
+
+  @override
+  String get joinGroupCodeHint => '例如：739204';
+
+  @override
+  String get joinGroupCodeInvalid => '请输入有效的邀请码';
+
+  @override
+  String get joinGroupAction => '加入群组';
+
+  @override
+  String get joinGroupSuccess => '已成功加入共享群组';
+
+  @override
+  String get joinGroupAlreadyMember => '你已经在该群组中。';
+
+  @override
+  String get joinGroupNotFound => '未找到该邀请码对应的共享群组。';
+
+  @override
   String get groupDetailNotFoundTitle => '未找到该群组';
 
   @override
@@ -306,10 +606,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get groupDetailOverBudgetBy => '超出预算';
 
   @override
+  String get groupDetailOverBudgetPill => '已超支';
+
+  @override
   String get groupDetailStartingMoney => '初始预算';
 
   @override
   String get groupDetailTotalSpent => '已花费';
+
+  @override
+  String groupDetailHomeCurrencySummary(String currency) {
+    return '折合本位货币 ($currency)';
+  }
+
+  @override
+  String get groupDetailInviteNumber => '群组邀请码';
+
+  @override
+  String get groupDetailInviteHint => '分享此邀请码给同行伙伴加入';
+
+  @override
+  String get groupDetailRegenerateCode => '换一个';
+
+  @override
+  String get groupDetailCodeRegenerated => '已生成新的邀请码';
 
   @override
   String get groupDetailSplitSummary => 'AA 分摊汇总';
@@ -334,10 +654,136 @@ class AppLocalizationsZh extends AppLocalizations {
   String get groupDetailNoExpensesTitle => '该群组暂无支出';
 
   @override
-  String get groupDetailNoExpensesSubtitle => '点击“添加支出”记录第一笔费用。';
+  String get groupDetailNoExpensesSubtitle => '点击“添加支出”记录第一笔旅行费用。';
 
   @override
-  String get settingsMonthlyBudgets => '月度分类预算';
+  String get converterTitle => '旅行汇率换算';
+
+  @override
+  String get converterSubtitle => '随时查看外币消费折合本位货币的实际花费。';
+
+  @override
+  String get converterFrom => '源货币';
+
+  @override
+  String get converterTo => '目标货币';
+
+  @override
+  String get converterSwapTooltip => '互换货币';
+
+  @override
+  String converterRateLabel(String from, String to) {
+    return '汇率 (1 $from → $to)';
+  }
+
+  @override
+  String get converterResultLabel => '换算结果';
+
+  @override
+  String get categoriesTitle => '支出分类管理';
+
+  @override
+  String get categoriesNewButton => '新建';
+
+  @override
+  String get categoriesCreateTitle => '新建分类';
+
+  @override
+  String get categoriesEditTitle => '编辑分类';
+
+  @override
+  String get categoriesNameLabel => '分类名称';
+
+  @override
+  String get categoriesNameHint => '例如：宠物用品';
+
+  @override
+  String get categoriesNameRequired => '请输入分类名称';
+
+  @override
+  String get categoriesIconLabel => '图标';
+
+  @override
+  String get categoriesColorLabel => '颜色';
+
+  @override
+  String get categoriesSystemSection => '系统默认分类';
+
+  @override
+  String get categoriesCustomSection => '自定义分类';
+
+  @override
+  String get categoriesCustomEmpty => '暂无自定义分类，点击右上角“新建”添加。';
+
+  @override
+  String get categoriesSavedSnack => '分类已保存';
+
+  @override
+  String get categoriesDeletedSnack => '分类已删除（相关记录已归入“其他”）';
+
+  @override
+  String get paymentMethodsTitle => '支付方式管理';
+
+  @override
+  String get paymentMethodsSubtitle => '仅用于记录支付渠道 · 不追踪余额、无转账功能';
+
+  @override
+  String get paymentMethodsNewButton => '新建';
+
+  @override
+  String get paymentMethodsCreateTitle => '新建支付方式';
+
+  @override
+  String get paymentMethodsEditTitle => '编辑支付方式';
+
+  @override
+  String get paymentMethodsNameLabel => '方式名称';
+
+  @override
+  String get paymentMethodsNameHint => '例如：GrabPay 或 Maybank QR';
+
+  @override
+  String get paymentMethodsNameRequired => '请输入支付方式名称';
+
+  @override
+  String get paymentMethodsSystemSection => '系统默认方式';
+
+  @override
+  String get paymentMethodsCustomSection => '自定义方式';
+
+  @override
+  String get paymentMethodsCustomEmpty => '暂无自定义支付方式，点击右上角“新建”添加。';
+
+  @override
+  String get paymentMethodsSavedSnack => '支付方式已保存';
+
+  @override
+  String get paymentMethodsDeletedSnack => '支付方式已删除（相关记录已归入“其他”）';
+
+  @override
+  String get profileManagementSection => '财务设置';
+
+  @override
+  String get profileDefaultRevenue => '默认月收入';
+
+  @override
+  String get profileDefaultRevenueSubtitle => '某月未单独设置收入时自动使用该金额';
+
+  @override
+  String get profileEditDefaultRevenueTitle => '设置默认月收入';
+
+  @override
+  String get profileDefaultRevenueSaved => '默认月收入已更新';
+
+  @override
+  String profileCategoriesSubtitle(int count) {
+    return '共 $count 个分类（默认 + 自定义）';
+  }
+
+  @override
+  String profilePaymentMethodsSubtitle(int count) {
+    return '共 $count 种方式 · 仅作标签选择';
+  }
 
   @override
   String get settingsPreferences => '偏好设置';
@@ -367,13 +813,107 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeDark => '深色';
 
   @override
+  String get settingsAppSection => '应用';
+
+  @override
+  String get settingsCheckUpdates => '检查更新';
+
+  @override
+  String settingsCurrentVersion(String version, int build) {
+    return '当前版本 $version ($build)';
+  }
+
+  @override
+  String get settingsCheckingUpdates => '正在检查更新...';
+
+  @override
+  String settingsUpToDate(String version) {
+    return '已是最新版本 · v$version';
+  }
+
+  @override
+  String settingsUpToDateSnack(String version) {
+    return '当前已是最新版本 (v$version)。';
+  }
+
+  @override
+  String get settingsLatestBadge => '最新';
+
+  @override
+  String get settingsCheckAction => '检查';
+
+  @override
+  String settingsUpdateAvailableSubtitle(String version) {
+    return '发现新版本 $version';
+  }
+
+  @override
+  String get settingsUpdateAction => '更新';
+
+  @override
+  String get settingsDownloadAndInstall => '下载并安装';
+
+  @override
+  String settingsDownloadingUpdate(String version, int percent) {
+    return '正在下载 v$version · $percent%';
+  }
+
+  @override
+  String settingsDownloadingIndeterminate(String version) {
+    return '正在下载 v$version...';
+  }
+
+  @override
+  String settingsReadyToInstallSubtitle(String version) {
+    return 'v$version 已下载完成 · 点击安装';
+  }
+
+  @override
+  String get settingsInstallAction => '安装';
+
+  @override
+  String get settingsInstallPermissionSubtitle => '请在系统设置中允许安装更新，然后点击安装';
+
+  @override
+  String get settingsInstallPermissionSnack =>
+      '请在系统设置中开启“允许安装未知应用”，然后返回点击“安装”。';
+
+  @override
+  String get settingsDownloadFailedSubtitle => '下载失败 · 点击重试';
+
+  @override
+  String get settingsInstallFailedSubtitle => '无法打开安装程序 · 点击重试';
+
+  @override
+  String get settingsUpdateFailedSubtitle => '暂时无法检查更新 · 点击重试';
+
+  @override
+  String get settingsRetryAction => '重试';
+
+  @override
+  String get settingsUpdateDialogTitle => '发现新版本';
+
+  @override
+  String settingsUpdateDialogBody(String latest, String current) {
+    return '检测到新版本 (v$latest)，当前版本为 v$current。';
+  }
+
+  @override
+  String settingsUpdateApkSize(String size) {
+    return '安装包大小：$size';
+  }
+
+  @override
+  String get settingsUpdateLater => '稍后';
+
+  @override
   String get btnSignOut => '退出登录';
 
   @override
   String get loginWelcomeBack => '欢迎回来';
 
   @override
-  String get loginSubtitle => '轻松管理日常收支、月度储蓄与旅行账本。';
+  String get loginSubtitle => '轻松管理日常支出、月度储蓄与旅行账本。';
 
   @override
   String get fieldEmail => '邮箱';
@@ -400,7 +940,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get registerTitle => '创建你的账号';
 
   @override
-  String get registerSubtitle => '设置本位货币，开启多币种财务追踪。';
+  String get registerSubtitle => '设置本位货币与默认月收入，开启个人财务追踪。';
 
   @override
   String get fieldFullName => '姓名';
@@ -419,4 +959,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get btnSignInLink => '去登录';
+
+  @override
+  String get showPasswordTooltip => '显示密码';
+
+  @override
+  String get hidePasswordTooltip => '隐藏密码';
+
+  @override
+  String get clearSearchTooltip => '清除搜索';
+
+  @override
+  String get pickerSelectCategory => '选择支出分类';
+
+  @override
+  String get pickerSearchCategoriesHint => '搜索分类...';
+
+  @override
+  String get pickerSelectPaymentMethod => '选择支付方式';
+
+  @override
+  String get pickerSearchPaymentMethodsHint => '搜索支付方式...';
+
+  @override
+  String get pickerNoMatches => '未找到匹配项';
 }
