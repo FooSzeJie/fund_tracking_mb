@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -90,17 +91,17 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
           : null;
       _currency = presetGroup?.currency ?? state.baseCurrency;
       _categoryId =
-          state.categories.isNotEmpty ? state.categories.first.id : 'cat_fnb';
+          state.categories.isNotEmpty ? state.categories.first.id : '';
       _paymentMethodId = state.paymentMethods.isNotEmpty
           ? state.paymentMethods.first.id
-          : 'pm_cash';
+          : '';
       _date = DateTime.now();
       _syncRateField(state.baseCurrency);
     }
   }
 
   void _syncRateField(String baseCurrency) {
-    final rate = CurrencyFormatter.estimateRate(_currency, baseCurrency);
+    final rate = ref.read(financeUiProvider).rateBetween(_currency, baseCurrency);
     _rateController.text = rate.toStringAsFixed(4);
   }
 
@@ -204,18 +205,28 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
 
     if (confirmed == true && mounted) {
       final messenger = ScaffoldMessenger.of(context);
-      ref.read(financeUiProvider.notifier).deleteExpense(existing.id);
-      Navigator.of(context).pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.txDeletedSnack)),
-      );
-      widget.onDeleted?.call();
+      setState(() => _submitting = true);
+      try {
+        await ref.read(financeUiProvider.notifier).deleteExpense(existing.id);
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.txDeletedSnack)),
+        );
+        widget.onDeleted?.call();
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
     }
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate() || _submitting) return;
     final l10n = context.l10n;
+    final state = ref.read(financeUiProvider);
 
     if (_scope == ExpenseScope.group && _groupId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -224,10 +235,30 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
       return;
     }
 
+    final effectiveCategoryId =
+        state.categories.any((c) => c.id == _categoryId)
+            ? _categoryId
+            : (state.categories.isNotEmpty ? state.categories.first.id : '');
+    final effectivePaymentMethodId =
+        state.paymentMethods.any((pm) => pm.id == _paymentMethodId)
+            ? _paymentMethodId
+            : (state.paymentMethods.isNotEmpty
+                ? state.paymentMethods.first.id
+                : '');
+
+    if (effectiveCategoryId.isEmpty || effectivePaymentMethodId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Categories and payment methods are still loading.'),
+        ),
+      );
+      return;
+    }
+
     setState(() => _submitting = true);
     try {
       final amount = double.parse(_amountController.text.trim());
-      final rate = _currency == ref.read(financeUiProvider).baseCurrency
+      final rate = _currency == state.baseCurrency
           ? 1.0
           : (double.tryParse(_rateController.text.trim()) ?? 1.0);
       final note = _noteController.text.trim().isEmpty
@@ -236,26 +267,26 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
 
       final notifier = ref.read(financeUiProvider.notifier);
       if (_isEditing) {
-        notifier.updateExpense(
+        await notifier.updateExpense(
           id: widget.existingExpense!.id,
           scope: _scope,
           amount: amount,
           currency: _currency,
           exchangeRate: rate,
-          categoryId: _categoryId,
-          paymentMethodId: _paymentMethodId,
+          categoryId: effectiveCategoryId,
+          paymentMethodId: effectivePaymentMethodId,
           groupId: _scope == ExpenseScope.group ? _groupId : null,
           date: _date,
           note: note,
         );
       } else {
-        notifier.addExpense(
+        await notifier.addExpense(
           scope: _scope,
           amount: amount,
           currency: _currency,
           exchangeRate: rate,
-          categoryId: _categoryId,
-          paymentMethodId: _paymentMethodId,
+          categoryId: effectiveCategoryId,
+          paymentMethodId: effectivePaymentMethodId,
           groupId: _scope == ExpenseScope.group ? _groupId : null,
           date: _date,
           note: note,
@@ -270,6 +301,18 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
               _isEditing ? l10n.snackExpenseUpdated : l10n.snackExpenseSaved,
             ),
           ),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to save expense.')),
         );
       }
     } finally {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -69,19 +70,75 @@ class HomeScreen extends ConsumerWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        body: CustomScrollView(
-          slivers: [
-            // Adaptive Indigo Mist (Light) / Twilight Sumi-Indigo (Dark) Monthly Header Band
-            SliverToBoxAdapter(
-              child: _IndigoMonthlyHeader(
-                state: state,
-                breakdown: breakdown,
-                onPrevMonth: () => notifier.shiftMonth(-1),
-                onNextMonth: () => notifier.shiftMonth(1),
-                onEditRevenue: () =>
-                    _showEditMonthlyRevenueSheet(context, state),
+        body: RefreshIndicator(
+          onRefresh: notifier.refreshAllData,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              // Adaptive Indigo Mist (Light) / Twilight Sumi-Indigo (Dark) Monthly Header Band
+              SliverToBoxAdapter(
+                child: _IndigoMonthlyHeader(
+                  state: state,
+                  breakdown: breakdown,
+                  onPrevMonth: () => notifier.shiftMonth(-1),
+                  onNextMonth: () => notifier.shiftMonth(1),
+                  onEditRevenue: () =>
+                      _showEditMonthlyRevenueSheet(context, state),
+                ),
               ),
-            ),
+
+              if (state.isSyncing)
+                const SliverToBoxAdapter(
+                  child: LinearProgressIndicator(minHeight: 2.5),
+                ),
+
+              if (state.syncError != null)
+                SliverToBoxAdapter(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 960),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.expenseSoft,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: palette.expense.withValues(alpha: 0.28),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.cloud_off_rounded,
+                                size: 18,
+                                color: palette.expense,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  state.syncError!,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: palette.expense,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: notifier.refreshAllData,
+                                child: Text(l10n.settingsRetryAction),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
 
             // Ledger Content Body
             SliverToBoxAdapter(
@@ -211,7 +268,8 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1020,6 +1078,7 @@ class _EditMonthlyRevenueSheetState
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _amountController;
   late final TextEditingController _noteController;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -1035,6 +1094,55 @@ class _EditMonthlyRevenueSheetState
     _amountController.dispose();
     _noteController.dispose();
     super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final amount = double.parse(_amountController.text.trim());
+
+    setState(() => _submitting = true);
+    try {
+      await ref.read(financeUiProvider.notifier).setMonthlyRevenueOverride(
+            widget.monthKey,
+            amount,
+            note: _noteController.text,
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.revenueUpdatedSnack)),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _resetToDefault() async {
+    if (_submitting) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+
+    setState(() => _submitting = true);
+    try {
+      await ref
+          .read(financeUiProvider.notifier)
+          .clearMonthlyRevenueOverride(widget.monthKey);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.revenueRevertedSnack)),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -1114,33 +1222,19 @@ class _EditMonthlyRevenueSheetState
               ),
               const SizedBox(height: 18),
               FilledButton(
-                onPressed: () {
-                  if (!_formKey.currentState!.validate()) return;
-                  final amount = double.parse(_amountController.text.trim());
-                  ref.read(financeUiProvider.notifier).setMonthlyRevenueOverride(
-                        widget.monthKey,
-                        amount,
-                        note: _noteController.text,
-                      );
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.revenueUpdatedSnack)),
-                  );
-                },
-                child: Text(l10n.commonSave),
+                onPressed: _submitting ? null : _save,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.commonSave),
               ),
               if (!widget.isDefault) ...[
                 const SizedBox(height: 10),
                 OutlinedButton(
-                  onPressed: () {
-                    ref
-                        .read(financeUiProvider.notifier)
-                        .clearMonthlyRevenueOverride(widget.monthKey);
-                    Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.revenueRevertedSnack)),
-                    );
-                  },
+                  onPressed: _submitting ? null : _resetToDefault,
                   child: Text(
                     l10n.revenueResetToDefault(
                       CurrencyFormatter.format(

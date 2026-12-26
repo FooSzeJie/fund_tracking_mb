@@ -499,19 +499,32 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
               // Chronological daily ledger
               Expanded(
-                child: sortedDays.isEmpty
-                    ? EmptyStateView(
-                        icon: Icons.filter_list_off_rounded,
-                        title: l10n.txEmptyTitle,
-                        subtitle: l10n.txEmptySubtitle,
-                        actionLabel:
-                            hasActiveFilters ? l10n.txResetFilters : l10n.homeAddExpense,
-                        onAction: hasActiveFilters
-                            ? _resetFilters
-                            : () => showQuickAddExpenseSheet(context),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
+                child: RefreshIndicator(
+                  onRefresh: () =>
+                      ref.read(financeUiProvider.notifier).refreshAllData(),
+                  child: sortedDays.isEmpty
+                      ? CustomScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          slivers: [
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: EmptyStateView(
+                                icon: Icons.filter_list_off_rounded,
+                                title: l10n.txEmptyTitle,
+                                subtitle: l10n.txEmptySubtitle,
+                                actionLabel: hasActiveFilters
+                                    ? l10n.txResetFilters
+                                    : l10n.homeAddExpense,
+                                onAction: hasActiveFilters
+                                    ? _resetFilters
+                                    : () => showQuickAddExpenseSheet(context),
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
                         itemCount: sortedDays.length,
                         itemBuilder: (context, index) {
                           final day = sortedDays[index];
@@ -583,6 +596,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                           );
                         },
                       ),
+                ),
               ),
             ],
           ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -52,9 +53,15 @@ class TransactionDetailScreen extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
-    ref.read(financeUiProvider.notifier).deleteExpense(expense.id);
-    messenger.showSnackBar(SnackBar(content: Text(l10n.txDeletedSnack)));
-    onDeleted();
+    try {
+      await ref.read(financeUiProvider.notifier).deleteExpense(expense.id);
+      if (!context.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(l10n.txDeletedSnack)));
+      onDeleted();
+    } on ApiException catch (e) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   @override
