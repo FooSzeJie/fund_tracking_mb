@@ -1,10 +1,83 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:personal_finance_tracking_mobile/app.dart';
+import 'package:personal_finance_tracking_mobile/core/config/app_version.dart';
+import 'package:personal_finance_tracking_mobile/core/storage/auth_session_storage.dart';
+
+class _StubAppUpdateChecker implements AppUpdateChecker {
+  _StubAppUpdateChecker(
+    this.response, {
+    this.downloadCompleter,
+  });
+
+  final AppUpdateCheckResponse? response;
+  final Completer<void>? downloadCompleter;
+  String? downloadedUrl;
+  String? downloadedSavePath;
+
+  @override
+  Future<AppUpdateCheckResponse?> fetchLatestRelease({
+    List<String> supportedAbis = const [],
+  }) async =>
+      response;
+
+  @override
+  Future<void> downloadApk({
+    required String url,
+    required String savePath,
+    required void Function(int received, int total) onProgress,
+    CancelToken? cancelToken,
+  }) async {
+    downloadedUrl = url;
+    downloadedSavePath = savePath;
+    onProgress(500, 1000);
+    if (downloadCompleter != null) {
+      await downloadCompleter!.future;
+    }
+    onProgress(1000, 1000);
+  }
+}
+
+class _StubAppUpdaterPlatform implements AppUpdaterPlatform {
+  _StubAppUpdaterPlatform({
+    this.installOutcome = ApkInstallOutcome.launched,
+  });
+
+  ApkInstallOutcome installOutcome;
+  final List<String> installedPaths = [];
+  final List<String> openedUrls = [];
+
+  @override
+  Future<InstalledAppInfo> getInstalledAppInfo() async =>
+      const InstalledAppInfo(
+        version: '1.0.0',
+        buildNumber: 1,
+        supportedAbis: ['arm64-v8a'],
+      );
+
+  @override
+  Future<String?> getUpdateCacheDir() async => '/tmp/app_updates';
+
+  @override
+  Future<ApkInstallOutcome> installApk(String filePath) async {
+    installedPaths.add(filePath);
+    return installOutcome;
+  }
+
+  @override
+  Future<bool> openUrl(String url) async {
+    openedUrls.add(url);
+    return true;
+  }
+}
 
 void main() {
-  testWidgets('Phone layout renders Home, navigates tabs, and opens Quick Add',
+  testWidgets(
+      'Phone layout renders Monthly View, category drill-down, 4 tabs, Join Group, and Quick Add',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -13,44 +86,74 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
     await tester.pumpAndSettle();
 
-    // Home screen renders Monthly Review without Wallets & Accounts
-    expect(find.text('Net Savings'), findsOneWidget);
+    // Home renders Indigo Pocket Book Monthly View without wallets or transfers
+    expect(find.text('Total Saved'), findsOneWidget);
+    expect(find.text('Spending by Category'), findsOneWidget);
     expect(find.text('Wallets & Accounts'), findsNothing);
     expect(find.byType(NavigationBar), findsOneWidget);
 
-    // Verify bottom navigation order: Home (0), Groups (1), Activity (2), Profile (3)
+    // Bottom navigation order: Home (0), Groups (1), Activity (2), Profile (3)
     final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
     final navLabels = navBar.destinations
         .map((d) => (d as NavigationDestination).label)
         .toList();
     expect(navLabels, ['Home', 'Groups', 'Activity', 'Profile']);
 
-    // Navigate to Groups (2nd tab) and verify Japan Trip 2026
+    // Tap Bills category to verify drill-down sheet shows individual daily item
+    await tester.tap(find.text('Bills'));
+    await tester.pumpAndSettle();
+    expect(find.text('Electricity & water bill'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    // Navigate to Groups tab & test joining via 6-digit invite code
     await tester.tap(find.text('Groups'));
     await tester.pumpAndSettle();
     expect(find.text('Travel & Event Groups'), findsOneWidget);
-    expect(find.text('Japan Trip 2026'), findsOneWidget);
+    expect(find.text('Singapore Trip 2026'), findsOneWidget);
+    expect(find.text('Japan Winter Trip'), findsOneWidget);
 
-    // Navigate to Activity (3rd tab) — Transfer filter is removed
+    await tester.tap(find.text('Join'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '739204');
+    await tester.tap(find.text('Join Group'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bangkok Food Trip'), findsOneWidget);
+
+    // Open Singapore Trip detail and verify invite number & FX summary
+    await tester.tap(find.text('Singapore Trip 2026'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invitation Number'), findsOneWidget);
+    expect(find.text('482 910'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    // Navigate to Activity tab (Daily spending only, no transfers)
     await tester.tap(find.text('Activity'));
     await tester.pumpAndSettle();
-    expect(find.text('Transactions'), findsOneWidget);
+    expect(find.text('Daily Activity'), findsOneWidget);
     expect(find.text('Transfer'), findsNothing);
 
-    // Navigate to Profile (4th tab) — Wallets & Accounts removed
-    await tester.tap(find.text('Profile'));
+    // Open Quick Add Expense bottom sheet from Activity (no transfers or wallet balances)
+    await tester.tap(find.byTooltip('Add Expense'));
     await tester.pumpAndSettle();
-    expect(find.text('Preferences'), findsOneWidget);
-    expect(find.text('Wallets & Accounts'), findsNothing);
-
-    // Open Quick Add Transaction bottom sheet (Expense / Income only, no Account/Transfer)
-    await tester.tap(find.byTooltip('Quick Add Transaction'));
-    await tester.pumpAndSettle();
-    expect(find.text('New Entry'), findsOneWidget);
-    expect(find.text('Daily Use'), findsOneWidget);
+    expect(find.text('Add Expense'), findsOneWidget);
+    expect(find.text('Daily Spending'), findsOneWidget);
     expect(find.text('Travel / Group'), findsOneWidget);
+    expect(find.text('Payment Method'), findsOneWidget);
     expect(find.text('Transfer'), findsNothing);
     expect(find.text('Account / Wallet'), findsNothing);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    // Navigate to Profile tab and verify Finance Setup entries (FAB hidden on Profile)
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Finance Setup'), findsOneWidget);
+    expect(find.text('Default Monthly Revenue'), findsOneWidget);
+    expect(find.text('Spending Categories'), findsOneWidget);
+    expect(find.text('Payment Methods'), findsOneWidget);
+    expect(find.byTooltip('Add Expense'), findsNothing);
   });
 
   testWidgets('Tablet viewport renders compact NavigationRail cleanly',
@@ -64,10 +167,11 @@ void main() {
 
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.text('Net Savings'), findsOneWidget);
+    expect(find.text('Total Saved'), findsOneWidget);
   });
 
-  testWidgets('Switching language in Profile updates UI between English and Chinese',
+  testWidgets(
+      'Switching language and dark mode in Profile updates UI cleanly',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -76,27 +180,744 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
     await tester.pumpAndSettle();
 
-    // Open Profile tab directly from bottom navigation
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Preferences'), findsOneWidget);
 
-    // Scroll Profile list to the Language switcher and tap 中文
+    // Switch Appearance to Dark
+    await tester.ensureVisible(find.text('Dark'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+
+    // Switch Language to Chinese
     await tester.ensureVisible(find.text('中文'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('中文'));
     await tester.pumpAndSettle();
 
-    // Profile screen & bottom nav translate to Simplified Chinese
     expect(find.text('偏好设置'), findsOneWidget);
     expect(find.text('首页'), findsOneWidget);
-    expect(find.text('明细'), findsOneWidget);
     expect(find.text('群组'), findsOneWidget);
-    expect(find.text('我的'), findsWidgets);
+    expect(find.text('明细'), findsOneWidget);
 
-    // Switch back to Home tab and verify Chinese overview labels
+    // Switch back to Home tab and verify Chinese Monthly View labels
     await tester.tap(find.text('首页'));
     await tester.pumpAndSettle();
-    expect(find.text('净储蓄'), findsOneWidget);
+    expect(find.text('本月结余'), findsOneWidget);
+    expect(find.text('分类支出统计'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Accessibility: labeled tap targets and large text scaling pass cleanly',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(390, 844),
+          textScaler: TextScaler.linear(1.5),
+        ),
+        child: const ProviderScope(child: PersonalFinanceApp()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+    // Check Groups, Manage sheet, Group Detail, Activity, Quick Add, and Profile tabs too
+    await tester.tap(find.text('Groups'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    await tester.ensureVisible(find.text('Manage'));
+    await tester.tap(find.text('Manage'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Singapore Trip 2026'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    // Check Day/Week stepper accessibility on Activity at 1.5x text scale
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+
+    // Check TransactionDetailScreen accessibility at 1.5x text scale
+    await tester.tap(find.text('Chicken rice & iced tea'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Add Expense'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await tester.tap(find.byKey(const ValueKey('quick_add_category_field')));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await tester.tap(find.byTooltip('Close').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    handle.dispose();
+  });
+
+  testWidgets(
+      'Travel Groups support Latest Updated, Last Opened, Custom Order, and Show/Hide visibility',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpAndSettle();
+
+    // Open Groups tab
+    await tester.tap(find.text('Groups'));
+    await tester.pumpAndSettle();
+
+    // Default Latest Updated: Singapore Trip 2026 appears above Japan Winter Trip
+    expect(
+      tester.getTopLeft(find.text('Singapore Trip 2026')).dy,
+      lessThan(tester.getTopLeft(find.text('Japan Winter Trip')).dy),
+    );
+
+    // Open Japan Winter Trip (touches it), return, and switch sort to Last Opened
+    await tester.tap(find.text('Japan Winter Trip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    // Open sort dropdown and switch sort to Last Opened
+    await tester.tap(find.text('Latest Updated'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Last Opened'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Japan Winter Trip')).dy,
+      lessThan(tester.getTopLeft(find.text('Singapore Trip 2026')).dy),
+    );
+
+    // Open Manage sheet, reorder Japan Winter Trip up (Custom Order), and hide Singapore Trip 2026
+    await tester.ensureVisible(find.text('Manage'));
+    await tester.tap(find.text('Manage'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sort & Visibility'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Move Japan Winter Trip up'));
+    await tester.pumpAndSettle();
+
+    // Hide Singapore Trip 2026 via its visibility switch
+    final sgSwitch = find.byKey(const ValueKey('group_visibility_grp_sg'));
+    await tester.ensureVisible(sgSwitch);
+    await tester.tap(sgSwitch);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    // Singapore Trip 2026 is hidden, Japan Winter Trip remains visible, and Manage badge shows 1 hidden
+    expect(find.text('Singapore Trip 2026'), findsNothing);
+    expect(find.text('Japan Winter Trip'), findsOneWidget);
+    expect(find.text('Manage (1 hidden)'), findsOneWidget);
+
+    // Hide the remaining group to verify filtered empty state & one-tap Show All recovery
+    await tester.ensureVisible(find.text('Manage (1 hidden)'));
+    await tester.tap(find.text('Manage (1 hidden)'));
+    await tester.pumpAndSettle();
+
+    final jpSwitch = find.byKey(const ValueKey('group_visibility_grp_japan'));
+    await tester.ensureVisible(jpSwitch);
+    await tester.tap(jpSwitch);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No matching groups shown'), findsOneWidget);
+
+    await tester.tap(find.text('Show All Groups'));
+    await tester.pumpAndSettle();
+
+    // Both groups are visible again and Custom Order keeps Japan Winter Trip above Singapore Trip 2026
+    expect(find.text('Japan Winter Trip'), findsOneWidget);
+    expect(find.text('Singapore Trip 2026'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Japan Winter Trip')).dy,
+      lessThan(tester.getTopLeft(find.text('Singapore Trip 2026')).dy),
+    );
+  });
+
+  testWidgets(
+      'Travel Groups can be edited and deleted from card menu and Group Detail without affecting Daily Spending',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpAndSettle();
+
+    // Verify initial Daily Monthly Total Saved before editing/deleting groups
+    expect(find.text('RM 5,173.00'), findsOneWidget);
+
+    await tester.tap(find.text('Groups'));
+    await tester.pumpAndSettle();
+
+    // Edit Japan Winter Trip from the card overflow menu
+    await tester.tap(find.byTooltip('More options for Japan Winter Trip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Travel / Event Group'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Group Name'),
+      'Kyoto Sakura 2026',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Starting Budget'),
+      '200000',
+    );
+    await tester.tap(find.text('Update Group'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kyoto Sakura 2026'), findsOneWidget);
+    expect(find.text('Japan Winter Trip'), findsNothing);
+
+    // Open Kyoto Sakura 2026 detail and delete it from the Detail header menu
+    await tester.tap(find.text('Kyoto Sakura 2026'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More options for Kyoto Sakura 2026'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete "Kyoto Sakura 2026"?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    // Returned to Groups list and Kyoto Sakura 2026 is gone
+    expect(find.text('Travel & Event Groups'), findsOneWidget);
+    expect(find.text('Kyoto Sakura 2026'), findsNothing);
+    expect(find.text('Singapore Trip 2026'), findsOneWidget);
+
+    // Daily Spending & Monthly View Total Saved remains strictly unchanged
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('RM 5,173.00'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Tapping an expense opens Expense Details first, with Edit and Delete inside Detail',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpAndSettle();
+
+    // Open Activity tab and tap an expense -> opens Detail (NOT Edit Expense)
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chicken rice & iced tea'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Expense Details'), findsOneWidget);
+    expect(find.text('Edit Expense'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Edit'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Delete'), findsOneWidget);
+
+    // Edit from inside Expense Details and verify Detail updates live
+    await tester.tap(find.widgetWithText(FilledButton, 'Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Expense'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Note (optional)'),
+      'Hainanese chicken rice',
+    );
+    await tester.ensureVisible(find.text('Update Expense'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Update Expense'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Expense Details'), findsOneWidget);
+    expect(find.text('Hainanese chicken rice'), findsWidgets);
+
+    // Delete from inside Expense Details and verify navigation back to Activity
+    final deleteBtn = find.widgetWithText(FilledButton, 'Delete');
+    await tester.ensureVisible(deleteBtn);
+    await tester.tap(deleteBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete expense?'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Daily Activity'), findsOneWidget);
+    expect(find.text('Hainanese chicken rice'), findsNothing);
+
+    // Also verify tapping a foreign-currency Travel Group expense opens Detail with FX info
+    await tester.tap(find.text('Groups'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Singapore Trip 2026'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(CustomScrollView).last,
+      const Offset(0, -450),
+    );
+    await tester.pumpAndSettle();
+    final groupTx = find.text('Chilli crab dinner at Marina Bay');
+    await tester.tap(groupTx);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Expense Details'), findsOneWidget);
+    expect(find.text('Locked Exchange Rate'), findsOneWidget);
+    expect(find.text('Home Currency Equivalent'), findsOneWidget);
+    expect(find.text('Singapore Trip 2026'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Quick Add uses compact searchable Category and Payment Method option fields',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpAndSettle();
+
+    // Open Quick Add Expense sheet
+    await tester.tap(find.byTooltip('Add Expense'));
+    await tester.pumpAndSettle();
+
+    // Compact option fields are present (no ChoiceChip wall inside Quick Add)
+    expect(find.byKey(const ValueKey('quick_add_category_field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('quick_add_payment_field')), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNothing);
+
+    // Search and select Category: "Bills"
+    await tester.tap(find.byKey(const ValueKey('quick_add_category_field')));
+    await tester.pumpAndSettle();
+    expect(find.text('Select Category'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, 'zzzz');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching options found'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Bill');
+    await tester.pumpAndSettle();
+    expect(find.text('Bills'), findsWidgets);
+    await tester.tap(find.widgetWithText(ListTile, 'Bills'));
+    await tester.pumpAndSettle();
+
+    // Search and select Payment Method: "TNG"
+    await tester.tap(find.byKey(const ValueKey('quick_add_payment_field')));
+    await tester.pumpAndSettle();
+    expect(find.text('Select Payment Method'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'TNG');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'TNG'));
+    await tester.pumpAndSettle();
+
+    // Save Expense button is directly visible without scrolling past chip walls
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount'),
+      '25.00',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Note (optional)'),
+      'Water filter cartridge',
+    );
+    await tester.tap(find.text('Save Expense'));
+    await tester.pumpAndSettle();
+
+    // Verify saved expense appears in Daily Activity under Bills + TNG
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('Water filter cartridge'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Home stays clean Monthly View while Daily Activity supports Day, Week, Month, and Range',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpAndSettle();
+
+    // Home renders clean Monthly View without the Day/Week/Range segmented bar
+    expect(find.text('Total Saved'), findsOneWidget);
+    expect(find.text('RM 5,173.00'), findsOneWidget);
+    expect(find.text('Week'), findsNothing);
+    expect(find.text('Range'), findsNothing);
+
+    // Open Daily Activity tab -> shows All, Day, Week, Month, Range chips
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Day'), findsOneWidget);
+    expect(find.text('Week'), findsOneWidget);
+    expect(find.text('Month'), findsOneWidget);
+    expect(find.text('Range'), findsOneWidget);
+
+    // Tap Day -> shows only today's RM 18.50 item & interactive date stepper
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chicken rice & iced tea'), findsOneWidget);
+    expect(find.text('Dinner with colleagues'), findsNothing);
+    expect(find.text('RM 18.50'), findsOneWidget);
+
+    // Step backward 1 day -> shows yesterday's items
+    await tester.tap(find.byTooltip('Previous period'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dinner with colleagues'), findsOneWidget);
+    expect(find.text('Chicken rice & iced tea'), findsNothing);
+
+    // Tap Week -> shows this week's daily items (Monday..Sunday of current week)
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    final daysFromMonday = DateTime.now().weekday - 1;
+    final seededByDaysAgo = <int, double>{
+      0: 18.50,
+      1: 42.00 + 149.00,
+      2: 120.00,
+      3: 85.50,
+      4: 32.00,
+      5: 180.00,
+    };
+    final expectedWeekTotal = seededByDaysAgo.entries
+        .where((e) => e.key <= daysFromMonday)
+        .fold<double>(0, (sum, e) => sum + e.value);
+    expect(
+      find.text('RM ${expectedWeekTotal.toStringAsFixed(2)}'),
+      findsOneWidget,
+    );
+
+    // Tap Month -> shows full month's RM 627.00 items
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(find.text('RM 627.00'), findsOneWidget);
+
+    // Tap All -> clears period stepper and returns to all daily items
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Previous period'), findsNothing);
+    expect(find.text('Dinner with colleagues'), findsOneWidget);
+  });
+
+  testWidgets('Sign Out opens Login screen showing bundled app icon asset',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    final signOutBtn = find.text('Sign Out');
+    await tester.scrollUntilVisible(
+      signOutBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(signOutBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back'), findsOneWidget);
+    final images = tester.widgetList<Image>(find.byType(Image)).toList();
+    expect(
+      images.any(
+        (img) =>
+            img.image is AssetImage &&
+            (img.image as AssetImage).assetName == 'assets/icon/app_icon.png',
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets(
+      'Profile Check for Updates confirms when no newer GitHub release is published',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appUpdaterPlatformProvider.overrideWithValue(
+            _StubAppUpdaterPlatform(),
+          ),
+          // Simulates GitHub 404 (no release published yet) -> treated cleanly as up to date.
+          appUpdateCheckerProvider.overrideWithValue(
+            _StubAppUpdateChecker(null),
+          ),
+        ],
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    final updateTile = find.byKey(const ValueKey('check_for_updates_tile'));
+    await tester.scrollUntilVisible(
+      updateTile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Check for Updates'), findsOneWidget);
+    expect(find.text('Version 1.0.0 (1)'), findsOneWidget);
+    expect(find.text('Check'), findsOneWidget);
+
+    await tester.tap(updateTile);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Latest version · v1.0.0'), findsOneWidget);
+    expect(find.text('Latest'), findsOneWidget);
+    expect(
+      find.text('You are already on the latest version (v1.0.0).'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'Profile Check for Updates downloads APK with progress and opens Android installer',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final downloadGate = Completer<void>();
+    final stubChecker = _StubAppUpdateChecker(
+      const AppUpdateCheckResponse(
+        latestVersion: '1.1.0',
+        releaseNotes: 'Performance improvements and bug fixes.',
+        apkDownloadUrl:
+            'https://github.com/FooSzeJie/fund_tracking_mb/releases/download/v1.1.0/app-release.apk',
+        apkFileName: 'app-release.apk',
+        apkSizeBytes: 23592960, // 22.5 MB
+        releasePageUrl:
+            'https://github.com/FooSzeJie/fund_tracking_mb/releases/tag/v1.1.0',
+      ),
+      downloadCompleter: downloadGate,
+    );
+    final stubPlatform = _StubAppUpdaterPlatform(
+      installOutcome: ApkInstallOutcome.permissionRequired,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appUpdaterPlatformProvider.overrideWithValue(stubPlatform),
+          appUpdateCheckerProvider.overrideWithValue(stubChecker),
+        ],
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    final updateTile = find.byKey(const ValueKey('check_for_updates_tile'));
+    await tester.scrollUntilVisible(
+      updateTile,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    // Tap Check -> shows Update Available dialog with release notes & APK size
+    await tester.tap(updateTile);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Update Available'), findsOneWidget);
+    expect(find.text('Download size: 22.5 MB'), findsOneWidget);
+    expect(
+      find.text('Performance improvements and bug fixes.'),
+      findsOneWidget,
+    );
+
+    // Tap Download & Install -> shows live progress bar at 50%
+    await tester.tap(find.text('Download & Install'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(
+      find.byKey(const ValueKey('update_download_progress')),
+      findsOneWidget,
+    );
+    expect(find.text('Downloading v1.1.0 · 50%'), findsOneWidget);
+
+    // Complete download -> first attempt requests unknown-sources permission
+    downloadGate.complete();
+    await tester.pumpAndSettle();
+
+    expect(stubPlatform.installedPaths.length, 1);
+    expect(
+      find.text('Allow installing updates in Settings, then tap Install'),
+      findsOneWidget,
+    );
+    expect(find.text('Install'), findsOneWidget);
+
+    // After user grants permission and taps Install -> launches installer cleanly
+    stubPlatform.installOutcome = ApkInstallOutcome.launched;
+    await tester.tap(updateTile);
+    await tester.pumpAndSettle();
+
+    expect(stubPlatform.installedPaths.length, 2);
+    expect(find.text('v1.1.0 downloaded · Tap to install'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Login and preferences persist across a full cold restart, and Sign Out clears session',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final storage = InMemoryAuthSessionStorage();
+
+    // 1. Fresh launch with empty storage -> opens directly on LoginScreen
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          authSessionStorageProvider.overrideWithValue(storage),
+          appBootstrapDataProvider.overrideWithValue(
+            AppBootstrapData(
+              session: await storage.loadSession(),
+              preferences: await storage.loadPreferences(),
+            ),
+          ),
+        ],
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+
+    // Sign in with a custom email
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'alex@example.com',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hi, Alex'), findsOneWidget);
+
+    // Switch Language to Chinese so we verify preferences survive restart too
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('中文'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('中文'));
+    await tester.pumpAndSettle();
+    expect(find.text('偏好设置'), findsOneWidget);
+
+    // 2. Simulate full app close & cold restart reading back from storage
+    final reloadedSession = await storage.loadSession();
+    final reloadedPrefs = await storage.loadPreferences();
+    expect(reloadedSession?.isAuthenticated, isTrue);
+    expect(reloadedSession?.userEmail, 'alex@example.com');
+    expect(reloadedPrefs.localeCode, 'zh');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          authSessionStorageProvider.overrideWithValue(storage),
+          appBootstrapDataProvider.overrideWithValue(
+            AppBootstrapData(
+              session: reloadedSession,
+              preferences: reloadedPrefs,
+            ),
+          ),
+        ],
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Stays logged in on Home with Alex's name and Chinese locale intact
+    expect(find.text('你好，Alex'), findsOneWidget);
+    expect(find.text('本月结余'), findsOneWidget);
+
+    // 3. Sign Out -> clears persisted session -> cold restart lands on Login
+    await tester.tap(find.text('我的'));
+    await tester.pumpAndSettle();
+    final signOutZh = find.text('退出登录');
+    await tester.scrollUntilVisible(
+      signOutZh,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(signOutZh);
+    await tester.pumpAndSettle();
+    expect(find.text('欢迎回来'), findsOneWidget);
+
+    final clearedSession = await storage.loadSession();
+    expect(clearedSession, isNull);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          authSessionStorageProvider.overrideWithValue(storage),
+          appBootstrapDataProvider.overrideWithValue(
+            AppBootstrapData(
+              session: clearedSession,
+              preferences: await storage.loadPreferences(),
+            ),
+          ),
+        ],
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('欢迎回来'), findsOneWidget);
   });
 }
