@@ -4,78 +4,99 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/searchable_option_picker.dart';
 
-/// Opens the Quick Add Transaction modal bottom sheet.
-/// Optionally pre-selects a [presetGroupId] when launched from a Travel/Group detail screen.
-Future<void> showQuickAddTransactionSheet(
+/// Opens the Quick Add / Edit Expense bottom sheet.
+/// Supports Daily Spending and Travel/Event Groups with category + selection-only
+/// payment method tags and live transaction-locked FX preview.
+Future<void> showQuickAddExpenseSheet(
   BuildContext context, {
   String? presetGroupId,
-  TransactionType initialType = TransactionType.expense,
+  ExpenseItem? existingExpense,
+  VoidCallback? onDeleted,
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (context) => QuickAddTransactionSheet(
+    builder: (context) => QuickAddExpenseSheet(
       presetGroupId: presetGroupId,
-      initialType: initialType,
+      existingExpense: existingExpense,
+      onDeleted: onDeleted,
     ),
   );
 }
 
-class QuickAddTransactionSheet extends ConsumerStatefulWidget {
-  const QuickAddTransactionSheet({
+class QuickAddExpenseSheet extends ConsumerStatefulWidget {
+  const QuickAddExpenseSheet({
     super.key,
     this.presetGroupId,
-    this.initialType = TransactionType.expense,
+    this.existingExpense,
+    this.onDeleted,
   });
 
   final String? presetGroupId;
-  final TransactionType initialType;
+  final ExpenseItem? existingExpense;
+  final VoidCallback? onDeleted;
 
   @override
-  ConsumerState<QuickAddTransactionSheet> createState() =>
-      _QuickAddTransactionSheetState();
+  ConsumerState<QuickAddExpenseSheet> createState() =>
+      _QuickAddExpenseSheetState();
 }
 
-class _QuickAddTransactionSheetState
-    extends ConsumerState<QuickAddTransactionSheet> {
+class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _rateController = TextEditingController(text: '1.0000');
   final _noteController = TextEditingController();
 
-  late TransactionType _type;
   late ExpenseScope _scope;
   late String _currency;
   late String _categoryId;
+  late String _paymentMethodId;
   String? _groupId;
-  DateTime _date = DateTime.now();
+  late DateTime _date;
   bool _submitting = false;
+
+  bool get _isEditing => widget.existingExpense != null;
 
   @override
   void initState() {
     super.initState();
     final state = ref.read(financeUiProvider);
-    _type = widget.initialType;
-    _scope =
-        widget.presetGroupId != null ? ExpenseScope.group : ExpenseScope.daily;
-    _groupId = widget.presetGroupId ??
-        (state.groups.isNotEmpty ? state.groups.first.id : null);
+    final existing = widget.existingExpense;
 
-    // Default currency to preset group's currency if provided, else user's base currency.
-    final presetGroup =
-        widget.presetGroupId != null ? state.groupById(widget.presetGroupId!) : null;
-    _currency = presetGroup?.currency ?? state.baseCurrency;
-
-    _categoryId = _defaultCategoryId(state, _type);
-    _syncRateField(state.baseCurrency);
-  }
-
-  String _defaultCategoryId(FinanceUiState state, TransactionType type) {
-    final isIncome = type == TransactionType.income;
-    final match = state.categories.where((c) => c.isIncome == isIncome);
-    return match.isNotEmpty ? match.first.id : state.categories.first.id;
+    if (existing != null) {
+      _scope = existing.scope;
+      _currency = existing.currency;
+      _categoryId = existing.categoryId;
+      _paymentMethodId = existing.paymentMethodId;
+      _groupId = existing.groupId ??
+          (state.groups.isNotEmpty ? state.groups.first.id : null);
+      _date = existing.date;
+      _amountController.text = existing.currency == 'JPY'
+          ? existing.amount.toStringAsFixed(0)
+          : existing.amount.toStringAsFixed(2);
+      _rateController.text = existing.exchangeRate.toStringAsFixed(4);
+      _noteController.text = existing.note;
+    } else {
+      _scope =
+          widget.presetGroupId != null ? ExpenseScope.group : ExpenseScope.daily;
+      _groupId = widget.presetGroupId ??
+          (state.groups.isNotEmpty ? state.groups.first.id : null);
+      final presetGroup = widget.presetGroupId != null
+          ? state.groupById(widget.presetGroupId!)
+          : null;
+      _currency = presetGroup?.currency ?? state.baseCurrency;
+      _categoryId =
+          state.categories.isNotEmpty ? state.categories.first.id : 'cat_fnb';
+      _paymentMethodId = state.paymentMethods.isNotEmpty
+          ? state.paymentMethods.first.id
+          : 'pm_cash';
+      _date = DateTime.now();
+      _syncRateField(state.baseCurrency);
+    }
   }
 
   void _syncRateField(String baseCurrency) {
@@ -91,6 +112,59 @@ class _QuickAddTransactionSheetState
     super.dispose();
   }
 
+  Future<void> _pickCategory(FinanceUiState state, String currentId) async {
+    final l10n = context.l10n;
+    final brightness = Theme.of(context).brightness;
+    final picked = await showSearchableOptionSheet<String>(
+      context,
+      title: l10n.pickerSelectCategory,
+      searchHint: l10n.pickerSearchCategoriesHint,
+      selectedValue: currentId,
+      options: state.categories.map((cat) {
+        final localized = localizedCategoryName(cat, l10n);
+        return SearchableOption<String>(
+          value: cat.id,
+          label: localized,
+          searchTerms: '${cat.name} $localized',
+          icon: cat.icon,
+          iconColor: categoryIconInk(cat.color, brightness),
+          iconBackground: cat.color.withValues(alpha: 0.14),
+        );
+      }).toList(),
+    );
+    if (picked != null && mounted) {
+      setState(() => _categoryId = picked.value);
+    }
+  }
+
+  Future<void> _pickPaymentMethod(
+    FinanceUiState state,
+    String currentId,
+  ) async {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final picked = await showSearchableOptionSheet<String>(
+      context,
+      title: l10n.pickerSelectPaymentMethod,
+      searchHint: l10n.pickerSearchPaymentMethodsHint,
+      selectedValue: currentId,
+      options: state.paymentMethods.map((pm) {
+        final localized = localizedPaymentMethodName(pm, l10n);
+        return SearchableOption<String>(
+          value: pm.id,
+          label: localized,
+          searchTerms: '${pm.name} $localized',
+          icon: pm.icon,
+          iconColor: theme.colorScheme.onPrimaryContainer,
+          iconBackground: theme.colorScheme.primaryContainer,
+        );
+      }).toList(),
+    );
+    if (picked != null && mounted) {
+      setState(() => _paymentMethodId = picked.value);
+    }
+  }
+
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -103,17 +177,49 @@ class _QuickAddTransactionSheetState
     }
   }
 
+  Future<void> _confirmDelete() async {
+    final existing = widget.existingExpense;
+    if (existing == null) return;
+    final l10n = context.l10n;
+    final palette = context.palette;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.deleteExpenseConfirmTitle),
+        content: Text(l10n.deleteExpenseConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: palette.expense),
+            child: Text(l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final messenger = ScaffoldMessenger.of(context);
+      ref.read(financeUiProvider.notifier).deleteExpense(existing.id);
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.txDeletedSnack)),
+      );
+      widget.onDeleted?.call();
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate() || _submitting) return;
     final l10n = context.l10n;
 
-    if (_type == TransactionType.expense &&
-        _scope == ExpenseScope.group &&
-        _groupId == null) {
+    if (_scope == ExpenseScope.group && _groupId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.snackSelectGroupFirst),
-        ),
+        SnackBar(content: Text(l10n.snackSelectGroupFirst)),
       );
       return;
     }
@@ -121,26 +227,49 @@ class _QuickAddTransactionSheetState
     setState(() => _submitting = true);
     try {
       final amount = double.parse(_amountController.text.trim());
-      final rate = double.tryParse(_rateController.text.trim()) ?? 1.0;
+      final rate = _currency == ref.read(financeUiProvider).baseCurrency
+          ? 1.0
+          : (double.tryParse(_rateController.text.trim()) ?? 1.0);
+      final note = _noteController.text.trim().isEmpty
+          ? l10n.commonUntitledExpense
+          : _noteController.text.trim();
 
-      ref.read(financeUiProvider.notifier).addTransaction(
-            type: _type,
-            scope: _scope,
-            amount: amount,
-            currency: _currency,
-            exchangeRate: rate,
-            categoryId: _categoryId,
-            groupId: _scope == ExpenseScope.group ? _groupId : null,
-            date: _date,
-            note: _noteController.text.trim().isEmpty
-                ? l10n.commonUntitledTransaction
-                : _noteController.text,
-          );
+      final notifier = ref.read(financeUiProvider.notifier);
+      if (_isEditing) {
+        notifier.updateExpense(
+          id: widget.existingExpense!.id,
+          scope: _scope,
+          amount: amount,
+          currency: _currency,
+          exchangeRate: rate,
+          categoryId: _categoryId,
+          paymentMethodId: _paymentMethodId,
+          groupId: _scope == ExpenseScope.group ? _groupId : null,
+          date: _date,
+          note: note,
+        );
+      } else {
+        notifier.addExpense(
+          scope: _scope,
+          amount: amount,
+          currency: _currency,
+          exchangeRate: rate,
+          categoryId: _categoryId,
+          paymentMethodId: _paymentMethodId,
+          groupId: _scope == ExpenseScope.group ? _groupId : null,
+          date: _date,
+          note: note,
+        );
+      }
 
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.snackTransactionSaved)),
+          SnackBar(
+            content: Text(
+              _isEditing ? l10n.snackExpenseUpdated : l10n.snackExpenseSaved,
+            ),
+          ),
         );
       }
     } finally {
@@ -152,18 +281,27 @@ class _QuickAddTransactionSheetState
   Widget build(BuildContext context) {
     final state = ref.watch(financeUiProvider);
     final theme = Theme.of(context);
+    final palette = context.palette;
     final l10n = context.l10n;
     final localeTag = context.localeTag;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    final filteredCategories = state.categories
-        .where((c) => _type == TransactionType.income ? c.isIncome : !c.isIncome)
-        .toList();
-
     final parsedAmount = double.tryParse(_amountController.text.trim()) ?? 0;
     final parsedRate = double.tryParse(_rateController.text.trim()) ?? 1.0;
     final showFxRow = _currency != state.baseCurrency;
-    final convertedTargetCurrency = state.baseCurrency;
+    final isTravelScope = _scope == ExpenseScope.group;
+
+    // Ensure selected IDs remain valid even if a custom item was deleted.
+    final effectiveCategoryId =
+        state.categories.any((c) => c.id == _categoryId)
+            ? _categoryId
+            : (state.categories.isNotEmpty ? state.categories.first.id : '');
+    final effectivePaymentMethodId =
+        state.paymentMethods.any((pm) => pm.id == _paymentMethodId)
+            ? _paymentMethodId
+            : (state.paymentMethods.isNotEmpty
+                ? state.paymentMethods.first.id
+                : '');
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 20),
@@ -177,98 +315,112 @@ class _QuickAddTransactionSheetState
               // Drag handle
               Center(
                 child: Container(
-                  width: 40,
+                  width: 38,
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 14),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.outline,
+                    color: palette.hairline,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
               ),
+
+              // Sheet header
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      l10n.quickAddTitle,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      _isEditing ? l10n.quickAddEditTitle : l10n.quickAddTitle,
+                      style: theme.textTheme.titleLarge,
                     ),
                   ),
+                  if (_isEditing)
+                    IconButton(
+                      onPressed: _confirmDelete,
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: palette.expense,
+                      ),
+                      tooltip: l10n.commonDelete,
+                    ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close_rounded),
                     tooltip: l10n.commonClose,
                   ),
                 ],
               ),
               const SizedBox(height: 12),
 
-              // Transaction type selector: Expense / Income
-              SegmentedButton<TransactionType>(
+              // Strict Daily Spending vs. Travel/Group Scope selector
+              SegmentedButton<ExpenseScope>(
                 segments: [
                   ButtonSegment(
-                    value: TransactionType.expense,
-                    label: Text(l10n.txTypeExpense),
-                    icon: const Icon(Icons.arrow_upward_rounded, size: 16),
+                    value: ExpenseScope.daily,
+                    label: Text(l10n.scopeDailyUse),
+                    icon: const Icon(Icons.today_outlined, size: 17),
                   ),
                   ButtonSegment(
-                    value: TransactionType.income,
-                    label: Text(l10n.txTypeIncome),
-                    icon: const Icon(Icons.arrow_downward_rounded, size: 16),
+                    value: ExpenseScope.group,
+                    label: Text(l10n.scopeTravelGroup),
+                    icon: const Icon(Icons.luggage_outlined, size: 17),
                   ),
                 ],
-                selected: {_type},
+                selected: {_scope},
                 onSelectionChanged: (selection) {
                   setState(() {
-                    _type = selection.first;
-                    _categoryId = _defaultCategoryId(state, _type);
-                    _syncRateField(state.baseCurrency);
+                    _scope = selection.first;
+                    if (_scope == ExpenseScope.group && _groupId != null) {
+                      final grp = state.groupById(_groupId!);
+                      if (grp != null) {
+                        _currency = grp.currency;
+                        _syncRateField(state.baseCurrency);
+                      }
+                    } else if (_scope == ExpenseScope.daily) {
+                      _currency = state.baseCurrency;
+                      _syncRateField(state.baseCurrency);
+                    }
                   });
                 },
               ),
-              const SizedBox(height: 14),
 
-              // Daily vs. Travel/Group mode toggle (for expenses)
-              if (_type == TransactionType.expense) ...[
-                SegmentedButton<ExpenseScope>(
-                  segments: [
-                    ButtonSegment(
-                      value: ExpenseScope.daily,
-                      label: Text(l10n.scopeDailyUse),
-                      icon: const Icon(Icons.today_outlined, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: ExpenseScope.group,
-                      label: Text(l10n.scopeTravelGroup),
-                      icon: const Icon(Icons.luggage_outlined, size: 16),
-                    ),
-                  ],
-                  selected: {_scope},
-                  onSelectionChanged: (selection) {
-                    setState(() {
-                      _scope = selection.first;
-                      if (_scope == ExpenseScope.group &&
-                          _groupId != null) {
-                        final grp = state.groupById(_groupId!);
-                        if (grp != null) {
-                          _currency = grp.currency;
-                          _syncRateField(state.baseCurrency);
-                        }
-                      }
-                    });
-                  },
+              // Travel Group picker when in Travel/Group scope
+              if (isTravelScope) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.travelSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.luggage_rounded,
+                        size: 16,
+                        color: palette.travel,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.groupsSeparateNote,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: palette.travel,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 14),
-              ],
-
-              // Group selector when in Travel/Group expense mode
-              if (_type == TransactionType.expense &&
-                  _scope == ExpenseScope.group) ...[
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   isExpanded: true,
-                  initialValue: _groupId,
+                  initialValue:
+                      state.groups.any((g) => g.id == _groupId) ? _groupId : null,
                   decoration: InputDecoration(
                     labelText: l10n.fieldTravelGroup,
                     prefixIcon: const Icon(Icons.group_work_outlined),
@@ -295,10 +447,10 @@ class _QuickAddTransactionSheetState
                     });
                   },
                 ),
-                const SizedBox(height: 14),
               ],
+              const SizedBox(height: 14),
 
-              // Amount & Currency row
+              // Amount + Currency input pair
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -306,8 +458,13 @@ class _QuickAddTransactionSheetState
                     flex: 3,
                     child: TextFormField(
                       controller: _amountController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
                         labelText: l10n.commonAmount,
@@ -335,7 +492,12 @@ class _QuickAddTransactionSheetState
                           .map(
                             (code) => DropdownMenuItem(
                               value: code,
-                              child: Text(code),
+                              child: Text(
+                                code,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           )
                           .toList(),
@@ -351,44 +513,51 @@ class _QuickAddTransactionSheetState
                 ],
               ),
 
-              // Multi-currency conversion preview when currency differs from target
+              // Multi-currency home equivalent preview & locked rate editor
               if (showFxRow) ...[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
+                    color: palette.fxSoft,
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: palette.fx.withValues(alpha: 0.28),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.currency_exchange_rounded,
                             size: 16,
-                            color: AppColors.transfer,
+                            color: palette.fx,
                           ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               l10n.quickAddFxPreview,
                               style: theme.textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
+                                color: palette.fx,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                           Text(
-                            '≈ ${CurrencyFormatter.format(parsedAmount * parsedRate, convertedTargetCurrency)}',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.transfer,
+                            '≈ ${CurrencyFormatter.format(parsedAmount * parsedRate, state.baseCurrency)}',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: palette.fx,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       TextFormField(
                         controller: _rateController,
                         keyboardType: const TextInputType.numberWithOptions(
@@ -397,7 +566,8 @@ class _QuickAddTransactionSheetState
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           labelText: l10n.quickAddExchangeRateTo(
-                            convertedTargetCurrency,
+                            _currency,
+                            state.baseCurrency,
                           ),
                           isDense: true,
                         ),
@@ -413,34 +583,52 @@ class _QuickAddTransactionSheetState
                   ),
                 ),
               ],
-              // Category chips
               const SizedBox(height: 14),
-              Text(
-                l10n.commonCategory,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: filteredCategories.map((cat) {
-                  final selected = cat.id == _categoryId;
-                  return ChoiceChip(
-                    avatar: Icon(cat.icon, size: 16),
-                    label: Text(localizedCategoryName(cat, l10n)),
-                    selected: selected,
-                    onSelected: (_) => setState(() => _categoryId = cat.id),
+
+              // Compact Searchable Spending Category Option Field
+              Builder(
+                builder: (context) {
+                  final selectedCat = state.categoryById(effectiveCategoryId);
+                  return SearchableOptionField(
+                    key: const ValueKey('quick_add_category_field'),
+                    label: l10n.commonCategory,
+                    valueLabel: localizedCategoryName(selectedCat, l10n),
+                    icon: selectedCat?.icon ?? Icons.category_outlined,
+                    iconColor: selectedCat != null
+                        ? categoryIconInk(selectedCat.color, theme.brightness)
+                        : palette.inkMuted,
+                    iconBackground:
+                        (selectedCat?.color ?? palette.inkMuted)
+                            .withValues(alpha: 0.14),
+                    onTap: () => _pickCategory(state, effectiveCategoryId),
                   );
-                }).toList(),
+                },
+              ),
+              const SizedBox(height: 12),
+
+              // Compact Searchable Payment Method Option Field (selection-only tag)
+              Builder(
+                builder: (context) {
+                  final selectedPm =
+                      state.paymentMethodById(effectivePaymentMethodId);
+                  return SearchableOptionField(
+                    key: const ValueKey('quick_add_payment_field'),
+                    label: l10n.commonPaymentMethod,
+                    valueLabel: localizedPaymentMethodName(selectedPm, l10n),
+                    icon: selectedPm?.icon ?? Icons.credit_card_outlined,
+                    iconColor: theme.colorScheme.onPrimaryContainer,
+                    iconBackground: theme.colorScheme.primaryContainer,
+                    onTap: () =>
+                        _pickPaymentMethod(state, effectivePaymentMethodId),
+                  );
+                },
               ),
               const SizedBox(height: 14),
 
-              // Date picker & Note
+              // Date & Note
               OutlinedButton.icon(
                 onPressed: _pickDate,
-                icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                icon: const Icon(Icons.calendar_today_outlined, size: 17),
                 label: Text(
                   l10n.quickAddDateLabel(
                     CurrencyFormatter.formatShortDate(_date, locale: localeTag),
@@ -459,16 +647,23 @@ class _QuickAddTransactionSheetState
               ),
               const SizedBox(height: 20),
 
-              // Primary Save action
+              // Primary save button
               FilledButton(
                 onPressed: _submitting ? null : _submit,
                 child: _submitting
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
-                    : Text(l10n.btnSaveTransaction),
+                    : Text(
+                        _isEditing
+                            ? l10n.btnUpdateExpense
+                            : l10n.btnSaveExpense,
+                      ),
               ),
             ],
           ),
