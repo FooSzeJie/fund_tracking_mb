@@ -1,12 +1,14 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/l10n/l10n_extensions.dart';
+import '../core/state/finance_ui_provider.dart';
 import '../features/transactions/presentation/widgets/quick_add_transaction_sheet.dart';
 
-/// Responsive persistent navigation shell:
-/// - Phones (< 768px): Bottom NavigationBar + FloatingActionButton
-/// - Tablets (>= 768px): Compact left NavigationRail + Quick Add button
-class AppShell extends StatelessWidget {
+/// Responsive adaptive shell for Indigo Pocket Book:
+/// - Phones (< 768dp): Bottom NavigationBar with hairline divider + Indigo Quick Add FAB
+/// - Tablets (>= 768dp): Compact left NavigationRail + Indigo Quick Add FAB
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
@@ -18,13 +20,24 @@ class AppShell extends StatelessWidget {
     );
   }
 
+  void _openQuickAdd(BuildContext context, WidgetRef ref) {
+    final state = ref.read(financeUiProvider);
+    final onGroupsTab = navigationShell.currentIndex == 1;
+    final preferredGroups = state.visibleSortedGroups.isNotEmpty
+        ? state.visibleSortedGroups
+        : state.groups;
+    final presetGroupId =
+        onGroupsTab && preferredGroups.isNotEmpty ? preferredGroups.first.id : null;
+    showQuickAddExpenseSheet(context, presetGroupId: presetGroupId);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.sizeOf(context).width;
     final isTablet = width >= 768;
     final l10n = context.l10n;
 
-    // Keep destination index order synced with StatefulShellRoute branches in app_router.dart.
+    // Order matches StatefulShellRoute branches: Home (0), Groups (1), Activity (2), Profile (3).
     final destinations = [
       (Icons.home_outlined, Icons.home_rounded, l10n.navHome),
       (Icons.luggage_outlined, Icons.luggage_rounded, l10n.navGroups),
@@ -41,12 +54,12 @@ class AppShell extends StatelessWidget {
               onDestinationSelected: _onDestinationSelected,
               labelType: NavigationRailLabelType.all,
               leading: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 child: FloatingActionButton(
                   heroTag: 'rail_quick_add',
-                  onPressed: () => showQuickAddTransactionSheet(context),
+                  onPressed: () => _openQuickAdd(context, ref),
                   tooltip: l10n.quickAddTooltip,
-                  child: const Icon(Icons.add_rounded),
+                  child: const Icon(Icons.add_rounded, size: 26),
                 ),
               ),
               destinations: [
@@ -65,16 +78,18 @@ class AppShell extends StatelessWidget {
       );
     }
 
+    final showQuickAddFab = navigationShell.currentIndex != 3;
+
     return Scaffold(
       body: navigationShell,
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'phone_quick_add',
-        onPressed: () => showQuickAddTransactionSheet(context),
-        tooltip: l10n.quickAddTooltip,
-        child: const Icon(Icons.add_rounded),
-      ),
-      // Hairline top divider separates the flat bottom bar from white cards
-      // scrolling behind it, matching the VerticalDivider on NavigationRail.
+      floatingActionButton: showQuickAddFab
+          ? FloatingActionButton(
+              heroTag: 'phone_quick_add',
+              onPressed: () => _openQuickAdd(context, ref),
+              tooltip: l10n.quickAddTooltip,
+              child: const Icon(Icons.add_rounded, size: 26),
+            )
+          : null,
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
