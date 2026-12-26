@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -63,9 +64,18 @@ Future<bool> confirmAndDeleteGroup(
   if (confirmed != true || !context.mounted) return false;
 
   final messenger = ScaffoldMessenger.of(context);
-  ref.read(financeUiProvider.notifier).deleteGroup(group.id);
-  messenger.showSnackBar(SnackBar(content: Text(l10n.groupsDeletedSnack)));
-  return true;
+  try {
+    await ref.read(financeUiProvider.notifier).deleteGroup(group.id);
+    if (context.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.groupsDeletedSnack)));
+    }
+    return true;
+  } on ApiException catch (e) {
+    if (context.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+    return false;
+  }
 }
 
 class GroupEditorSheet extends ConsumerStatefulWidget {
@@ -90,6 +100,7 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
 
   late GroupMode _mode;
   late String _currency;
+  bool _submitting = false;
 
   bool get _isEditing => widget.existing != null;
 
@@ -119,34 +130,46 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
     final notifier = ref.read(financeUiProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final budget = double.parse(_budgetController.text.trim());
 
-    if (_isEditing) {
-      notifier.updateGroup(
-        id: widget.existing!.id,
-        name: _nameController.text,
-        description: _descController.text,
-        mode: _mode,
-        currency: _currency,
-        budgetAmount: budget,
-      );
-      Navigator.of(context).pop();
-      messenger.showSnackBar(SnackBar(content: Text(l10n.groupsUpdatedSnack)));
-    } else {
-      notifier.addGroup(
-        name: _nameController.text,
-        description: _descController.text,
-        mode: _mode,
-        currency: _currency,
-        budgetAmount: budget,
-      );
-      Navigator.of(context).pop();
-      messenger.showSnackBar(SnackBar(content: Text(l10n.groupsCreatedSnack)));
+    setState(() => _submitting = true);
+    try {
+      if (_isEditing) {
+        await notifier.updateGroup(
+          id: widget.existing!.id,
+          name: _nameController.text,
+          description: _descController.text,
+          mode: _mode,
+          currency: _currency,
+          budgetAmount: budget,
+        );
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        messenger
+            .showSnackBar(SnackBar(content: Text(l10n.groupsUpdatedSnack)));
+      } else {
+        await notifier.addGroup(
+          name: _nameController.text,
+          description: _descController.text,
+          mode: _mode,
+          currency: _currency,
+          budgetAmount: budget,
+        );
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        messenger
+            .showSnackBar(SnackBar(content: Text(l10n.groupsCreatedSnack)));
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -294,15 +317,21 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
               ),
               const SizedBox(height: 18),
               FilledButton(
-                onPressed: _submit,
-                child: Text(
-                  _isEditing ? l10n.btnUpdateGroup : l10n.btnCreateGroup,
-                ),
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        _isEditing ? l10n.btnUpdateGroup : l10n.btnCreateGroup,
+                      ),
               ),
               if (_isEditing) ...[
                 const SizedBox(height: 10),
                 FilledButton.icon(
-                  onPressed: _handleDelete,
+                  onPressed: _submitting ? null : _handleDelete,
                   style: FilledButton.styleFrom(
                     backgroundColor: palette.actionDestructive,
                     foregroundColor: Colors.white,

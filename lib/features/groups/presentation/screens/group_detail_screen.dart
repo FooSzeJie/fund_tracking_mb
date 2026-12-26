@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -62,8 +63,11 @@ class GroupDetailScreen extends ConsumerWidget {
           icon: const Icon(Icons.add_rounded),
           label: Text(l10n.groupDetailAddExpense),
         ),
-        body: CustomScrollView(
-          slivers: [
+        body: RefreshIndicator(
+          onRefresh: () => ref.read(financeUiProvider.notifier).refreshAllData(),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
             // Committed Sumi-Indigo Group Budget Header
             SliverToBoxAdapter(
               child: Container(
@@ -142,75 +146,76 @@ class GroupDetailScreen extends ConsumerWidget {
                                     ),
                                   ),
                                 ),
-                                PopupMenuButton<String>(
-                                  tooltip:
-                                      l10n.groupsMoreOptionsTooltip(group.name),
-                                  icon: Icon(
-                                    Icons.more_vert_rounded,
-                                    color: palette.headerOnSurface,
-                                  ),
-                                  onSelected: (action) async {
-                                    void leaveAfterDelete() {
-                                      if (!context.mounted) return;
-                                      if (context.canPop()) {
-                                        context.pop();
-                                      } else {
-                                        context.go('/groups');
+                                if (group.isOwner)
+                                  PopupMenuButton<String>(
+                                    tooltip: l10n
+                                        .groupsMoreOptionsTooltip(group.name),
+                                    icon: Icon(
+                                      Icons.more_vert_rounded,
+                                      color: palette.headerOnSurface,
+                                    ),
+                                    onSelected: (action) async {
+                                      void leaveAfterDelete() {
+                                        if (!context.mounted) return;
+                                        if (context.canPop()) {
+                                          context.pop();
+                                        } else {
+                                          context.go('/groups');
+                                        }
                                       }
-                                    }
 
-                                    if (action == 'edit') {
-                                      await showGroupEditorSheet(
-                                        context,
-                                        existing: group,
-                                        onDeleted: leaveAfterDelete,
-                                      );
-                                    } else if (action == 'delete') {
-                                      final deleted =
-                                          await confirmAndDeleteGroup(
-                                        context,
-                                        ref,
-                                        group,
-                                      );
-                                      if (deleted) leaveAfterDelete();
-                                    }
-                                  },
-                                  itemBuilder: (context) => [
-                                    PopupMenuItem<String>(
-                                      value: 'edit',
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.edit_outlined,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Text(l10n.commonEdit),
-                                        ],
-                                      ),
-                                    ),
-                                    PopupMenuItem<String>(
-                                      value: 'delete',
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 18,
-                                            color: palette.expense,
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Text(
-                                            l10n.commonDelete,
-                                            style: TextStyle(
-                                              color: palette.expense,
-                                              fontWeight: FontWeight.w600,
+                                      if (action == 'edit') {
+                                        await showGroupEditorSheet(
+                                          context,
+                                          existing: group,
+                                          onDeleted: leaveAfterDelete,
+                                        );
+                                      } else if (action == 'delete') {
+                                        final deleted =
+                                            await confirmAndDeleteGroup(
+                                          context,
+                                          ref,
+                                          group,
+                                        );
+                                        if (deleted) leaveAfterDelete();
+                                      }
+                                    },
+                                    itemBuilder: (context) => [
+                                      PopupMenuItem<String>(
+                                        value: 'edit',
+                                        child: Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.edit_outlined,
+                                              size: 18,
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 10),
+                                            Text(l10n.commonEdit),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
+                                      PopupMenuItem<String>(
+                                        value: 'delete',
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.delete_outline_rounded,
+                                              size: 18,
+                                              color: palette.expense,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Text(
+                                              l10n.commonDelete,
+                                              style: TextStyle(
+                                                color: palette.expense,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                               ],
                             ),
                             Padding(
@@ -478,31 +483,47 @@ class GroupDetailScreen extends ConsumerWidget {
                                           size: 18,
                                         ),
                                       ),
-                                      TextButton(
-                                        onPressed: () {
-                                          ref
-                                              .read(financeUiProvider.notifier)
-                                              .regenerateInviteCode(group.id);
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                l10n.groupDetailCodeRegenerated,
-                                              ),
+                                      if (group.isOwner)
+                                        TextButton(
+                                          onPressed: () async {
+                                            final messenger =
+                                                ScaffoldMessenger.of(context);
+                                            try {
+                                              await ref
+                                                  .read(
+                                                    financeUiProvider.notifier,
+                                                  )
+                                                  .regenerateInviteCode(
+                                                    group.id,
+                                                  );
+                                              if (!context.mounted) return;
+                                              messenger.showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    l10n.groupDetailCodeRegenerated,
+                                                  ),
+                                                ),
+                                              );
+                                            } on ApiException catch (e) {
+                                              if (!context.mounted) return;
+                                              messenger.showSnackBar(
+                                                SnackBar(
+                                                  content: Text(e.message),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                          style: TextButton.styleFrom(
+                                            minimumSize: const Size(44, 44),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
                                             ),
-                                          );
-                                        },
-                                        style: TextButton.styleFrom(
-                                          minimumSize: const Size(44, 44),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
+                                          ),
+                                          child: Text(
+                                            l10n.groupDetailRegenerateCode,
+                                            style: const TextStyle(fontSize: 12),
                                           ),
                                         ),
-                                        child: Text(
-                                          l10n.groupDetailRegenerateCode,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
                                     ],
                                   ),
                                 ],
@@ -756,6 +777,7 @@ class GroupDetailScreen extends ConsumerWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

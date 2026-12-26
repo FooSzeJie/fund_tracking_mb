@@ -570,7 +570,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get joinGroupTitle => '加入共享群组';
 
   @override
-  String get joinGroupSubtitle => '输入群主分享的 6 位邀请码即可加入。（示例邀请码：739204）';
+  String get joinGroupSubtitle => '输入群主分享的 6 位邀请码即可加入。';
 
   @override
   String get joinGroupCodeLabel => '邀请码';

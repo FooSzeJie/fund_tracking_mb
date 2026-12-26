@@ -1,5 +1,10 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/finance_api_service.dart';
+import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 
@@ -20,7 +25,7 @@ Future<void> showCurrencyConverterSheet(
   );
 }
 
-class _CurrencyConverterSheet extends StatefulWidget {
+class _CurrencyConverterSheet extends ConsumerStatefulWidget {
   const _CurrencyConverterSheet({
     required this.initialFrom,
     required this.initialTo,
@@ -30,16 +35,18 @@ class _CurrencyConverterSheet extends StatefulWidget {
   final String initialTo;
 
   @override
-  State<_CurrencyConverterSheet> createState() =>
+  ConsumerState<_CurrencyConverterSheet> createState() =>
       _CurrencyConverterSheetState();
 }
 
-class _CurrencyConverterSheetState extends State<_CurrencyConverterSheet> {
+class _CurrencyConverterSheetState
+    extends ConsumerState<_CurrencyConverterSheet> {
   final _amountController = TextEditingController(text: '100');
   final _rateController = TextEditingController();
 
   late String _from;
   late String _to;
+  int _rateRequestId = 0;
 
   @override
   void initState() {
@@ -52,8 +59,26 @@ class _CurrencyConverterSheetState extends State<_CurrencyConverterSheet> {
   }
 
   void _syncRate() {
-    final est = CurrencyFormatter.estimateRate(_from, _to);
-    _rateController.text = est.toStringAsFixed(4);
+    final cached = ref.read(financeUiProvider).rateBetween(_from, _to);
+    _rateController.text = cached.toStringAsFixed(4);
+    unawaited(_fetchLiveRate());
+  }
+
+  Future<void> _fetchLiveRate() async {
+    final reqId = ++_rateRequestId;
+    try {
+      final res = await ref.read(financeApiClientProvider).convertCurrency(
+            from: _from,
+            to: _to,
+            amount: 1.0,
+          );
+      if (!mounted || reqId != _rateRequestId) return;
+      setState(() {
+        _rateController.text = res.rate.toStringAsFixed(4);
+      });
+    } catch (_) {
+      // Keep cached rate from state if offline.
+    }
   }
 
   void _swap() {

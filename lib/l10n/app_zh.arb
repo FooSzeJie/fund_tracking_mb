@@ -177,7 +177,7 @@
   "groupsVisibilityToggleLabel": "显示 {name}",
 
   "joinGroupTitle": "加入共享群组",
-  "joinGroupSubtitle": "输入群主分享的 6 位邀请码即可加入。（示例邀请码：739204）",
+  "joinGroupSubtitle": "输入群主分享的 6 位邀请码即可加入。",
   "joinGroupCodeLabel": "邀请码",
   "joinGroupCodeHint": "例如：739204",
   "joinGroupCodeInvalid": "请输入有效的邀请码",

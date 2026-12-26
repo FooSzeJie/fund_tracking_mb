@@ -1106,7 +1106,7 @@ abstract class AppLocalizations {
   /// No description provided for @joinGroupSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Enter the 6-digit invitation number shared by the group owner. (Demo code: 739204)'**
+  /// **'Enter the 6-digit invitation number shared by the group owner.'**
   String get joinGroupSubtitle;
 
   /// No description provided for @joinGroupCodeLabel.

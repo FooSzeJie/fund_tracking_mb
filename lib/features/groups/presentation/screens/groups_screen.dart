@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -136,20 +137,34 @@ class GroupsScreen extends ConsumerWidget {
           final isTablet = constraints.maxWidth >= 768;
 
           if (state.groups.isEmpty) {
-            return EmptyStateView(
-              icon: Icons.luggage_outlined,
-              title: l10n.groupsEmptyTitle,
-              subtitle: l10n.groupsEmptySubtitle,
-              actionLabel: l10n.btnCreateGroup,
-              onAction: () => _showCreateGroupSheet(context, ref),
+            return RefreshIndicator(
+              onRefresh: notifier.refreshAllData,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyStateView(
+                      icon: Icons.luggage_outlined,
+                      title: l10n.groupsEmptyTitle,
+                      subtitle: l10n.groupsEmptySubtitle,
+                      actionLabel: l10n.btnCreateGroup,
+                      onAction: () => _showCreateGroupSheet(context, ref),
+                    ),
+                  ),
+                ],
+              ),
             );
           }
 
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 960),
-              child: CustomScrollView(
-                slivers: [
+              child: RefreshIndicator(
+                onRefresh: notifier.refreshAllData,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
                   // Quiet Travel-Separation Scope Banner
                   SliverToBoxAdapter(
                     child: Padding(
@@ -374,6 +389,7 @@ class GroupsScreen extends ConsumerWidget {
                     ),
                 ],
               ),
+              ),
             ),
           );
         },
@@ -494,7 +510,11 @@ class _TravelGroupCard extends ConsumerWidget {
                             ),
                             child: Text(
                               isShared
-                                  ? l10n.groupsSharedCount(group.members.length)
+                                  ? l10n.groupsSharedCount(
+                                      group.members.isNotEmpty
+                                          ? group.members.length
+                                          : group.memberCount,
+                                    )
                                   : l10n.commonPersonal,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: isShared
@@ -527,16 +547,17 @@ class _TravelGroupCard extends ConsumerWidget {
                         }
                       },
                       itemBuilder: (context) => [
-                        PopupMenuItem<String>(
-                          value: 'edit',
-                          child: Row(
-                            children: [
-                              const Icon(Icons.edit_outlined, size: 18),
-                              const SizedBox(width: 10),
-                              Text(l10n.commonEdit),
-                            ],
+                        if (group.isOwner)
+                          PopupMenuItem<String>(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.edit_outlined, size: 18),
+                                const SizedBox(width: 10),
+                                Text(l10n.commonEdit),
+                              ],
+                            ),
                           ),
-                        ),
                         PopupMenuItem<String>(
                           value: 'toggle_visibility',
                           child: Row(
@@ -556,26 +577,27 @@ class _TravelGroupCard extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        PopupMenuItem<String>(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.delete_outline_rounded,
-                                size: 18,
-                                color: palette.expense,
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                l10n.commonDelete,
-                                style: TextStyle(
+                        if (group.isOwner)
+                          PopupMenuItem<String>(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
                                   color: palette.expense,
-                                  fontWeight: FontWeight.w600,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 10),
+                                Text(
+                                  l10n.commonDelete,
+                                  style: TextStyle(
+                                    color: palette.expense,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ],
@@ -1047,11 +1069,38 @@ class _JoinGroupSheet extends ConsumerStatefulWidget {
 class _JoinGroupSheetState extends ConsumerState<_JoinGroupSheet> {
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
+  bool _submitting = false;
 
   @override
   void dispose() {
     _codeController.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+
+    setState(() => _submitting = true);
+    try {
+      final result = await ref
+          .read(financeUiProvider.notifier)
+          .joinGroupByInviteCode(_codeController.text);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      final msg = switch (result) {
+        JoinGroupResult.joined => l10n.joinGroupSuccess,
+        JoinGroupResult.alreadyMember => l10n.joinGroupAlreadyMember,
+        JoinGroupResult.notFound => l10n.joinGroupNotFound,
+      };
+      messenger.showSnackBar(SnackBar(content: Text(msg)));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -1124,22 +1173,14 @@ class _JoinGroupSheetState extends ConsumerState<_JoinGroupSheet> {
               ),
               const SizedBox(height: 18),
               FilledButton(
-                onPressed: () {
-                  if (!_formKey.currentState!.validate()) return;
-                  final messenger = ScaffoldMessenger.of(context);
-                  final result = ref
-                      .read(financeUiProvider.notifier)
-                      .joinGroupByInviteCode(_codeController.text);
-                  Navigator.of(context).pop();
-                  final msg = switch (result) {
-                    JoinGroupResult.joined => l10n.joinGroupSuccess,
-                    JoinGroupResult.alreadyMember =>
-                      l10n.joinGroupAlreadyMember,
-                    JoinGroupResult.notFound => l10n.joinGroupNotFound,
-                  };
-                  messenger.showSnackBar(SnackBar(content: Text(msg)));
-                },
-                child: Text(l10n.joinGroupAction),
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.joinGroupAction),
               ),
             ],
           ),

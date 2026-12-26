@@ -326,7 +326,7 @@
   },
 
   "joinGroupTitle": "Join Shared Group",
-  "joinGroupSubtitle": "Enter the 6-digit invitation number shared by the group owner. (Demo code: 739204)",
+  "joinGroupSubtitle": "Enter the 6-digit invitation number shared by the group owner.",
   "joinGroupCodeLabel": "Invitation Number",
   "joinGroupCodeHint": "e.g., 739204",
   "joinGroupCodeInvalid": "Enter a valid invitation number",

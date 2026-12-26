@@ -586,7 +586,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get joinGroupSubtitle =>
-      'Enter the 6-digit invitation number shared by the group owner. (Demo code: 739204)';
+      'Enter the 6-digit invitation number shared by the group owner.';
 
   @override
   String get joinGroupCodeLabel => 'Invitation Number';
