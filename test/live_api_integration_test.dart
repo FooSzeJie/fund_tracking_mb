@@ -107,12 +107,15 @@ void main() {
         categoryId: customCat.id,
         paymentMethodId: customPm.id,
         date: DateTime.now(),
-        note: 'Flat white & toast',
+        title: 'Flat white & toast',
+        note: 'Morning coffee',
       );
       state = container.read(financeUiProvider);
       expect(state.dailyExpensesInSelectedMonth.length, 1);
       expect(state.monthlyDailySpending, closeTo(24.50, 0.001));
       final dailyExp = state.dailyExpensesInSelectedMonth.first;
+      expect(dailyExp.title, 'Flat white & toast');
+      expect(dailyExp.note, 'Morning coffee');
 
       // 6. Travel shared group create, regenerate invite, foreign-currency expense, verify Daily isolation
       await notifier.addGroup(

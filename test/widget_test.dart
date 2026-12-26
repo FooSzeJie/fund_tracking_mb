@@ -528,8 +528,12 @@ void main() {
     expect(find.text('Edit Expense'), findsOneWidget);
 
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Note (optional)'),
+      find.byKey(const ValueKey('quick_add_title_field')),
       'Hainanese chicken rice',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Note (optional)'),
+      'Extra roasted chicken',
     );
     await tester.ensureVisible(find.text('Update Expense'));
     await tester.pumpAndSettle();
@@ -537,7 +541,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Expense Details'), findsOneWidget);
-    expect(find.text('Hainanese chicken rice'), findsWidgets);
+    expect(find.text('Hainanese chicken rice'), findsOneWidget);
+    expect(find.text('Extra roasted chicken'), findsOneWidget);
 
     // Delete from inside Expense Details and verify navigation back to Activity
     final deleteBtn = find.widgetWithText(FilledButton, 'Delete');
@@ -634,9 +639,15 @@ void main() {
       '25.00',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Note (optional)'),
+      find.byKey(const ValueKey('quick_add_title_field')),
       'Water filter cartridge',
     );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Note (optional)'),
+      'Kitchen sink replacement',
+    );
+    await tester.ensureVisible(find.text('Save Expense'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save Expense'));
     await tester.pumpAndSettle();
 

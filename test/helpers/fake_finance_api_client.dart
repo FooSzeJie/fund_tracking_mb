@@ -190,7 +190,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
           amount: 18.50,
           currency: 'MYR',
           expenseDate: today,
-          note: 'Chicken rice & iced tea',
+          title: 'Chicken rice & iced tea',
+          note: 'Lunch near office',
         ),
         _makeExpense(
           id: 'exp-2',
@@ -200,7 +201,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
           amount: 42.00,
           currency: 'MYR',
           expenseDate: today.subtract(const Duration(days: 1)),
-          note: 'Dinner with colleagues',
+          title: 'Dinner with colleagues',
+          note: '',
         ),
         _makeExpense(
           id: 'exp-3',
@@ -210,7 +212,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
           amount: 149.00,
           currency: 'MYR',
           expenseDate: today.subtract(const Duration(days: 1)),
-          note: 'Mechanical keyboard switches',
+          title: 'Mechanical keyboard switches',
+          note: '',
         ),
         _makeExpense(
           id: 'exp-4',
@@ -220,7 +223,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
           amount: 120.00,
           currency: 'MYR',
           expenseDate: today.subtract(const Duration(days: 2)),
-          note: 'Unifi fiber internet',
+          title: 'Unifi fiber internet',
+          note: '',
         ),
         _makeExpense(
           id: 'exp-5',
@@ -230,7 +234,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
           amount: 85.50,
           currency: 'MYR',
           expenseDate: today.subtract(const Duration(days: 3)),
-          note: 'Grab & MRT commute',
+          title: 'Grab & MRT commute',
+          note: '',
         ),
         _makeExpense(
           id: 'exp-6',
@@ -240,7 +245,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
           amount: 32.00,
           currency: 'MYR',
           expenseDate: today.subtract(const Duration(days: 4)),
-          note: 'Indie RPG expansion',
+          title: 'Indie RPG expansion',
+          note: '',
         ),
         _makeExpense(
           id: 'exp-7',
@@ -250,7 +256,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
           amount: 180.00,
           currency: 'MYR',
           expenseDate: today.subtract(const Duration(days: 5)),
-          note: 'Electricity & water bill',
+          title: 'Electricity & water bill',
+          note: '',
         ),
         _makeExpense(
           id: 'exp-grp-1',
@@ -262,7 +269,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
           currency: 'SGD',
           exchangeRate: 3.46,
           expenseDate: today,
-          note: 'Chilli crab dinner at Marina Bay',
+          title: 'Chilli crab dinner at Marina Bay',
+          note: '',
         ),
       ]);
     }
@@ -307,6 +315,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
     required String currency,
     double? exchangeRate,
     required DateTime expenseDate,
+    String title = '',
     required String note,
   }) {
     final cat = _categories.firstWhere(
@@ -363,7 +372,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
         expenseDate.month,
         expenseDate.day,
       ),
-      note: note,
+      title: title.trim(),
+      note: note.trim(),
     );
   }
 
@@ -615,6 +625,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
     required String currency,
     double? exchangeRate,
     required DateTime expenseDate,
+    String title = '',
     required String note,
   }) async {
     final created = _makeExpense(
@@ -627,6 +638,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
       currency: currency,
       exchangeRate: exchangeRate,
       expenseDate: expenseDate,
+      title: title,
       note: note,
     );
     _expenses.insert(0, created);
@@ -644,6 +656,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
     required String currency,
     double? exchangeRate,
     required DateTime expenseDate,
+    String title = '',
     required String note,
   }) async {
     final updated = _makeExpense(
@@ -656,6 +669,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
       currency: currency,
       exchangeRate: exchangeRate,
       expenseDate: expenseDate,
+      title: title,
       note: note,
     );
     final idx = _expenses.indexWhere((e) => e.id == id);
