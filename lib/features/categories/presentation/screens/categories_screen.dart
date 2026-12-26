@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/section_header.dart';
@@ -82,8 +83,12 @@ class CategoriesScreen extends ConsumerWidget {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 960),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+          child: RefreshIndicator(
+            onRefresh: () =>
+                ref.read(financeUiProvider.notifier).refreshAllData(),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
             children: [
               SectionHeader(title: l10n.categoriesCustomSection),
               const SizedBox(height: 10),
@@ -136,15 +141,25 @@ class CategoriesScreen extends ConsumerWidget {
                                 tooltip: l10n.commonEdit,
                               ),
                               IconButton(
-                                onPressed: () {
-                                  ref
-                                      .read(financeUiProvider.notifier)
-                                      .deleteCategory(customCats[i].id);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(l10n.categoriesDeletedSnack),
-                                    ),
-                                  );
+                                onPressed: () async {
+                                  final messenger =
+                                      ScaffoldMessenger.of(context);
+                                  try {
+                                    await ref
+                                        .read(financeUiProvider.notifier)
+                                        .deleteCategory(customCats[i].id);
+                                    if (!context.mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(l10n.categoriesDeletedSnack),
+                                      ),
+                                    );
+                                  } on ApiException catch (e) {
+                                    if (!context.mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(content: Text(e.message)),
+                                    );
+                                  }
                                 },
                                 icon: Icon(
                                   Icons.delete_outline_rounded,
@@ -204,6 +219,7 @@ class CategoriesScreen extends ConsumerWidget {
               ),
             ],
           ),
+          ),
         ),
       ),
     );
@@ -225,6 +241,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
   late final TextEditingController _nameController;
   late IconData _selectedIcon;
   late Color _selectedColor;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -240,6 +257,41 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
   void dispose() {
     _nameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final notifier = ref.read(financeUiProvider.notifier);
+
+    setState(() => _submitting = true);
+    try {
+      if (widget.existing == null) {
+        await notifier.addCategory(
+          name: _nameController.text,
+          icon: _selectedIcon,
+          color: _selectedColor,
+        );
+      } else {
+        await notifier.updateCategory(
+          id: widget.existing!.id,
+          name: _nameController.text,
+          icon: _selectedIcon,
+          color: _selectedColor,
+        );
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.categoriesSavedSnack)),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -418,30 +470,14 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
               ),
               const SizedBox(height: 20),
               FilledButton(
-                onPressed: () {
-                  if (!_formKey.currentState!.validate()) return;
-                  final messenger = ScaffoldMessenger.of(context);
-                  final notifier = ref.read(financeUiProvider.notifier);
-                  if (widget.existing == null) {
-                    notifier.addCategory(
-                      name: _nameController.text,
-                      icon: _selectedIcon,
-                      color: _selectedColor,
-                    );
-                  } else {
-                    notifier.updateCategory(
-                      id: widget.existing!.id,
-                      name: _nameController.text,
-                      icon: _selectedIcon,
-                      color: _selectedColor,
-                    );
-                  }
-                  Navigator.of(context).pop();
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(l10n.categoriesSavedSnack)),
-                  );
-                },
-                child: Text(l10n.commonSave),
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.commonSave),
               ),
             ],
           ),

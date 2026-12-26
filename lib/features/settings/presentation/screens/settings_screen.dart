@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/config/app_env.dart';
 import '../../../../core/config/app_version.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -422,9 +423,16 @@ class SettingsScreen extends ConsumerWidget {
                                     ),
                                   )
                                   .toList(),
-                              onChanged: (value) {
-                                if (value != null) {
-                                  notifier.setBaseCurrency(value);
+                              onChanged: (value) async {
+                                if (value == null) return;
+                                final messenger = ScaffoldMessenger.of(context);
+                                try {
+                                  await notifier.setBaseCurrency(value);
+                                } on ApiException catch (e) {
+                                  if (!context.mounted) return;
+                                  messenger.showSnackBar(
+                                    SnackBar(content: Text(e.message)),
+                                  );
                                 }
                               },
                             ),
@@ -843,6 +851,7 @@ class _EditDefaultRevenueSheetState
     extends ConsumerState<_EditDefaultRevenueSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _controller;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -856,6 +865,29 @@ class _EditDefaultRevenueSheetState
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+
+    setState(() => _submitting = true);
+    try {
+      await ref.read(financeUiProvider.notifier).setDefaultMonthlyRevenue(
+            double.parse(_controller.text.trim()),
+          );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.profileDefaultRevenueSaved)),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -928,18 +960,14 @@ class _EditDefaultRevenueSheetState
               ),
               const SizedBox(height: 18),
               FilledButton(
-                onPressed: () {
-                  if (!_formKey.currentState!.validate()) return;
-                  final messenger = ScaffoldMessenger.of(context);
-                  ref.read(financeUiProvider.notifier).setDefaultMonthlyRevenue(
-                        double.parse(_controller.text.trim()),
-                      );
-                  Navigator.of(context).pop();
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(l10n.profileDefaultRevenueSaved)),
-                  );
-                },
-                child: Text(l10n.commonSave),
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.commonSave),
               ),
             ],
           ),

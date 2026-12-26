@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/section_header.dart';
@@ -68,8 +69,12 @@ class PaymentMethodsScreen extends ConsumerWidget {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 960),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+          child: RefreshIndicator(
+            onRefresh: () =>
+                ref.read(financeUiProvider.notifier).refreshAllData(),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
             children: [
               // Explicit selection-only tag banner
               Container(
@@ -147,17 +152,29 @@ class PaymentMethodsScreen extends ConsumerWidget {
                                 tooltip: l10n.commonEdit,
                               ),
                               IconButton(
-                                onPressed: () {
-                                  ref
-                                      .read(financeUiProvider.notifier)
-                                      .deletePaymentMethod(customMethods[i].id);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n.paymentMethodsDeletedSnack,
+                                onPressed: () async {
+                                  final messenger =
+                                      ScaffoldMessenger.of(context);
+                                  try {
+                                    await ref
+                                        .read(financeUiProvider.notifier)
+                                        .deletePaymentMethod(
+                                          customMethods[i].id,
+                                        );
+                                    if (!context.mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          l10n.paymentMethodsDeletedSnack,
+                                        ),
                                       ),
-                                    ),
-                                  );
+                                    );
+                                  } on ApiException catch (e) {
+                                    if (!context.mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(content: Text(e.message)),
+                                    );
+                                  }
                                 },
                                 icon: Icon(
                                   Icons.delete_outline_rounded,
@@ -216,6 +233,7 @@ class PaymentMethodsScreen extends ConsumerWidget {
               ),
             ],
           ),
+          ),
         ),
       ),
     );
@@ -237,6 +255,7 @@ class _PaymentMethodEditorSheetState
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late IconData _selectedIcon;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -250,6 +269,39 @@ class _PaymentMethodEditorSheetState
   void dispose() {
     _nameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final notifier = ref.read(financeUiProvider.notifier);
+
+    setState(() => _submitting = true);
+    try {
+      if (widget.existing == null) {
+        await notifier.addPaymentMethod(
+          name: _nameController.text,
+          icon: _selectedIcon,
+        );
+      } else {
+        await notifier.updatePaymentMethod(
+          id: widget.existing!.id,
+          name: _nameController.text,
+          icon: _selectedIcon,
+        );
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.paymentMethodsSavedSnack)),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -366,28 +418,14 @@ class _PaymentMethodEditorSheetState
               ),
               const SizedBox(height: 20),
               FilledButton(
-                onPressed: () {
-                  if (!_formKey.currentState!.validate()) return;
-                  final messenger = ScaffoldMessenger.of(context);
-                  final notifier = ref.read(financeUiProvider.notifier);
-                  if (widget.existing == null) {
-                    notifier.addPaymentMethod(
-                      name: _nameController.text,
-                      icon: _selectedIcon,
-                    );
-                  } else {
-                    notifier.updatePaymentMethod(
-                      id: widget.existing!.id,
-                      name: _nameController.text,
-                      icon: _selectedIcon,
-                    );
-                  }
-                  Navigator.of(context).pop();
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(l10n.paymentMethodsSavedSnack)),
-                  );
-                },
-                child: Text(l10n.commonSave),
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.commonSave),
               ),
             ],
           ),
