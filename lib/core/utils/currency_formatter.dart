@@ -22,25 +22,6 @@ abstract final class CurrencyFormatter {
     'THB',
   ];
 
-  /// Approximate sample FX rates to MYR for offline UI preview.
-  /// Real transactions lock rates from the backend API.
-  static const Map<String, double> _rateToMyr = {
-    'MYR': 1.0,
-    'USD': 4.45,
-    'SGD': 3.30,
-    'JPY': 0.0295,
-    'EUR': 4.82,
-    'GBP': 5.65,
-    'THB': 0.13,
-  };
-
-  static double estimateRate(String fromCurrency, String toCurrency) {
-    if (fromCurrency == toCurrency) return 1.0;
-    final fromToMyr = _rateToMyr[fromCurrency] ?? 1.0;
-    final toToMyr = _rateToMyr[toCurrency] ?? 1.0;
-    return fromToMyr / toToMyr;
-  }
-
   static String format(
     double amount,
     String currency, {

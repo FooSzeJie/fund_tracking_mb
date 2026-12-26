@@ -12,6 +12,7 @@ class StoredAuthSession {
     required this.isAuthenticated,
     required this.userName,
     required this.userEmail,
+    this.userId,
     this.accessToken,
     this.refreshToken,
   });
@@ -19,6 +20,7 @@ class StoredAuthSession {
   final bool isAuthenticated;
   final String userName;
   final String userEmail;
+  final String? userId;
   final String? accessToken;
   final String? refreshToken;
 
@@ -26,6 +28,7 @@ class StoredAuthSession {
         'isAuthenticated': isAuthenticated,
         'userName': userName,
         'userEmail': userEmail,
+        'userId': userId,
         'accessToken': accessToken,
         'refreshToken': refreshToken,
       };
@@ -41,6 +44,7 @@ class StoredAuthSession {
       isAuthenticated: isAuth,
       userName: (name != null && name.isNotEmpty) ? name : email.split('@').first,
       userEmail: email,
+      userId: json['userId'] as String?,
       accessToken: json['accessToken'] as String?,
       refreshToken: json['refreshToken'] as String?,
     );
