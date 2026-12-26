@@ -8,7 +8,10 @@ import 'package:personal_finance_tracking_mobile/app.dart';
 import 'package:personal_finance_tracking_mobile/core/config/app_env.dart';
 import 'package:personal_finance_tracking_mobile/core/config/app_version.dart';
 import 'package:personal_finance_tracking_mobile/core/network/api_client.dart';
+import 'package:personal_finance_tracking_mobile/core/network/finance_api_service.dart';
 import 'package:personal_finance_tracking_mobile/core/storage/auth_session_storage.dart';
+
+import 'helpers/fake_finance_api_client.dart';
 
 class _StubAppUpdateChecker implements AppUpdateChecker {
   _StubAppUpdateChecker(
@@ -79,13 +82,46 @@ class _StubAppUpdaterPlatform implements AppUpdaterPlatform {
 
 void main() {
   testWidgets(
+      'Unauthenticated fresh launch opens LoginScreen with empty credentials and zero mock data',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          financeApiClientProvider.overrideWithValue(
+            FakeFinanceApiClient(seeded: false),
+          ),
+          authSessionStorageProvider.overrideWithValue(
+            InMemoryAuthSessionStorage(),
+          ),
+        ],
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('jayden@example.com'), findsNothing);
+    expect(find.text('Singapore Trip 2026'), findsNothing);
+    expect(find.text('Total Saved'), findsNothing);
+  });
+
+  testWidgets(
       'Phone layout renders Monthly View, category drill-down, 4 tabs, Join Group, and Quick Add',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(),
+        child: const PersonalFinanceApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     // Home renders Indigo Pocket Book Monthly View without wallets or transfers
@@ -164,7 +200,12 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(),
+        child: const PersonalFinanceApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationRail), findsOneWidget);
@@ -179,7 +220,12 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(),
+        child: const PersonalFinanceApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Profile'));
@@ -224,7 +270,10 @@ void main() {
           size: Size(390, 844),
           textScaler: TextScaler.linear(1.5),
         ),
-        child: const ProviderScope(child: PersonalFinanceApp()),
+        child: ProviderScope(
+          overrides: authenticatedTestOverrides(),
+          child: const PersonalFinanceApp(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -298,7 +347,12 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(),
+        child: const PersonalFinanceApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     // Open Groups tab
@@ -384,7 +438,12 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(),
+        child: const PersonalFinanceApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     // Verify initial Daily Monthly Total Saved before editing/deleting groups
@@ -444,7 +503,12 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(),
+        child: const PersonalFinanceApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     // Open Activity tab and tap an expense -> opens Detail (NOT Edit Expense)
@@ -515,7 +579,12 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(),
+        child: const PersonalFinanceApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     // Open Quick Add Expense sheet
@@ -523,8 +592,14 @@ void main() {
     await tester.pumpAndSettle();
 
     // Compact option fields are present (no ChoiceChip wall inside Quick Add)
-    expect(find.byKey(const ValueKey('quick_add_category_field')), findsOneWidget);
-    expect(find.byKey(const ValueKey('quick_add_payment_field')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('quick_add_category_field')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('quick_add_payment_field')),
+      findsOneWidget,
+    );
     expect(find.byType(ChoiceChip), findsNothing);
 
     // Search and select Category: "Bills"
@@ -578,7 +653,12 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(),
+        child: const PersonalFinanceApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     // Home renders clean Monthly View without the Day/Week/Range segmented bar
@@ -647,7 +727,13 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ProviderScope(child: PersonalFinanceApp()));
+    final fakeApi = FakeFinanceApiClient();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(api: fakeApi),
+        child: const PersonalFinanceApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Profile'));
@@ -663,6 +749,7 @@ void main() {
     await tester.tap(signOutBtn);
     await tester.pumpAndSettle();
 
+    expect(fakeApi.logoutCalls, 1);
     expect(find.text('Welcome back'), findsOneWidget);
     final images = tester.widgetList<Image>(find.byType(Image)).toList();
     expect(
@@ -684,15 +771,17 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          appUpdaterPlatformProvider.overrideWithValue(
-            _StubAppUpdaterPlatform(),
-          ),
-          // Simulates GitHub 404 (no release published yet) -> treated cleanly as up to date.
-          appUpdateCheckerProvider.overrideWithValue(
-            _StubAppUpdateChecker(null),
-          ),
-        ],
+        overrides: authenticatedTestOverrides(
+          extra: [
+            appUpdaterPlatformProvider.overrideWithValue(
+              _StubAppUpdaterPlatform(),
+            ),
+            // Simulates GitHub 404 (no release published yet) -> treated cleanly as up to date.
+            appUpdateCheckerProvider.overrideWithValue(
+              _StubAppUpdateChecker(null),
+            ),
+          ],
+        ),
         child: const PersonalFinanceApp(),
       ),
     );
@@ -751,10 +840,12 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          appUpdaterPlatformProvider.overrideWithValue(stubPlatform),
-          appUpdateCheckerProvider.overrideWithValue(stubChecker),
-        ],
+        overrides: authenticatedTestOverrides(
+          extra: [
+            appUpdaterPlatformProvider.overrideWithValue(stubPlatform),
+            appUpdateCheckerProvider.overrideWithValue(stubChecker),
+          ],
+        ),
         child: const PersonalFinanceApp(),
       ),
     );
@@ -821,12 +912,14 @@ void main() {
     addTearDown(tester.view.reset);
 
     final storage = InMemoryAuthSessionStorage();
+    final fakeApi = FakeFinanceApiClient();
 
     // 1. Fresh launch with empty storage -> opens directly on LoginScreen
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
         overrides: [
+          financeApiClientProvider.overrideWithValue(fakeApi),
           authSessionStorageProvider.overrideWithValue(storage),
           appBootstrapDataProvider.overrideWithValue(
             AppBootstrapData(
@@ -841,10 +934,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Welcome back'), findsOneWidget);
 
-    // Sign in with a custom email
+    // Invalid credentials show backend error and stay on LoginScreen
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Email'),
       'alex@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'wrongpass',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid email or password'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
+
+    // Sign in with valid credentials
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'Password123!',
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
     await tester.pumpAndSettle();
@@ -864,12 +971,15 @@ void main() {
     final reloadedPrefs = await storage.loadPreferences();
     expect(reloadedSession?.isAuthenticated, isTrue);
     expect(reloadedSession?.userEmail, 'alex@example.com');
+    expect(reloadedSession?.accessToken, 'fake-access-token');
+    expect(reloadedSession?.refreshToken, 'fake-refresh-token');
     expect(reloadedPrefs.localeCode, 'zh');
 
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
         overrides: [
+          financeApiClientProvider.overrideWithValue(fakeApi),
           authSessionStorageProvider.overrideWithValue(storage),
           appBootstrapDataProvider.overrideWithValue(
             AppBootstrapData(
@@ -908,6 +1018,7 @@ void main() {
       ProviderScope(
         key: UniqueKey(),
         overrides: [
+          financeApiClientProvider.overrideWithValue(fakeApi),
           authSessionStorageProvider.overrideWithValue(storage),
           appBootstrapDataProvider.overrideWithValue(
             AppBootstrapData(
@@ -923,7 +1034,7 @@ void main() {
     expect(find.text('欢迎回来'), findsOneWidget);
   });
 
-  test('AppEnv parses dev and prod flavors with distinct defaults and Dio client',
+  test('AppEnv parses dev and prod flavors with mocks disabled and Dio client',
       () {
     final devEnv = AppEnv.parse(
       envName: 'dev',
@@ -935,7 +1046,7 @@ void main() {
     expect(devEnv.label, 'DEV');
     expect(devEnv.apiBaseUrl, 'http://10.0.2.2:8080/api/v1');
     expect(devEnv.enableLogging, isTrue);
-    expect(devEnv.useMockData, isTrue);
+    expect(devEnv.useMockData, isFalse);
 
     final prodEnv = AppEnv.parse(
       envName: 'prod',
@@ -966,6 +1077,46 @@ void main() {
     expect(prodDio.interceptors.any((i) => i is LogInterceptor), isFalse);
   });
 
+  test('ApiException parses Spring Boot RFC 7807 ProblemDetail errors', () {
+    final req = RequestOptions(path: '/expenses');
+    final dioError = DioException(
+      requestOptions: req,
+      type: DioExceptionType.badResponse,
+      response: Response<Map<String, dynamic>>(
+        requestOptions: req,
+        statusCode: 400,
+        data: {
+          'title': 'Validation Failed',
+          'status': 400,
+          'detail': 'One or more fields are invalid.',
+          'errors': {'amount': 'must be greater than 0'},
+        },
+      ),
+    );
+
+    final parsed = ApiException.fromDio(dioError);
+    expect(parsed.statusCode, 400);
+    expect(parsed.message, 'must be greater than 0');
+    expect(parsed.fieldErrors['amount'], 'must be greater than 0');
+
+    final conflictError = DioException(
+      requestOptions: req,
+      type: DioExceptionType.badResponse,
+      response: Response<Map<String, dynamic>>(
+        requestOptions: req,
+        statusCode: 409,
+        data: {
+          'title': 'Conflict',
+          'status': 409,
+          'detail': 'An account with this email already exists.',
+        },
+      ),
+    );
+    final parsedConflict = ApiException.fromDio(conflictError);
+    expect(parsedConflict.isConflict, isTrue);
+    expect(parsedConflict.message, 'An account with this email already exists.');
+  });
+
   testWidgets('Profile shows DEV badge only in dev flavor and hides it in prod',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -976,9 +1127,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
-        overrides: [
-          appEnvProvider.overrideWithValue(AppEnv.parse(envName: 'dev')),
-        ],
+        overrides: authenticatedTestOverrides(
+          extra: [
+            appEnvProvider.overrideWithValue(AppEnv.parse(envName: 'dev')),
+          ],
+        ),
         child: const PersonalFinanceApp(),
       ),
     );
@@ -998,9 +1151,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
-        overrides: [
-          appEnvProvider.overrideWithValue(AppEnv.parse(envName: 'prod')),
-        ],
+        overrides: authenticatedTestOverrides(
+          extra: [
+            appEnvProvider.overrideWithValue(AppEnv.parse(envName: 'prod')),
+          ],
+        ),
         child: const PersonalFinanceApp(),
       ),
     );
