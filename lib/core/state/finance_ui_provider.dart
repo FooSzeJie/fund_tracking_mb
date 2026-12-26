@@ -1,10 +1,12 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../network/api_client.dart';
+import '../network/finance_api_service.dart';
 import '../storage/auth_session_storage.dart';
-import '../utils/currency_formatter.dart';
+import '../utils/icon_color_mapper.dart';
 
 /// Strictly separates everyday spending (feeds Monthly View) from Travel/Event Groups.
 enum ExpenseScope { daily, group }
@@ -44,6 +46,16 @@ class CategoryItem {
   final Color color;
   final bool isSystem;
 
+  factory CategoryItem.fromDto(CategoryDto dto) {
+    return CategoryItem(
+      id: dto.id,
+      name: dto.name,
+      icon: IconColorMapper.iconFromKey(dto.iconKey),
+      color: IconColorMapper.colorFromHex(dto.colorHex),
+      isSystem: dto.isSystem,
+    );
+  }
+
   CategoryItem copyWith({
     String? name,
     IconData? icon,
@@ -73,6 +85,18 @@ class PaymentMethodItem {
   final IconData icon;
   final bool isSystem;
 
+  factory PaymentMethodItem.fromDto(PaymentMethodDto dto) {
+    return PaymentMethodItem(
+      id: dto.id,
+      name: dto.name,
+      icon: IconColorMapper.iconFromKey(
+        dto.iconKey,
+        fallback: Icons.account_balance_wallet_outlined,
+      ),
+      isSystem: dto.isSystem,
+    );
+  }
+
   PaymentMethodItem copyWith({
     String? name,
     IconData? icon,
@@ -88,16 +112,20 @@ class PaymentMethodItem {
 
 class GroupMemberSplit {
   const GroupMemberSplit({
+    this.userId = '',
     required this.name,
     required this.paid,
     required this.share,
-  });
+    double? netBalance,
+  }) : _netBalanceOverride = netBalance;
 
+  final String userId;
   final String name;
   final double paid;
   final double share;
+  final double? _netBalanceOverride;
 
-  double get netBalance => paid - share;
+  double get netBalance => _netBalanceOverride ?? (paid - share);
 }
 
 class TravelGroup {
@@ -112,6 +140,8 @@ class TravelGroup {
     required this.startDate,
     required this.endDate,
     this.members = const [],
+    this.memberCount = 1,
+    this.isOwner = true,
     required this.updatedAt,
     required this.lastTouchedAt,
     this.sortOrder = 0,
@@ -128,6 +158,8 @@ class TravelGroup {
   final DateTime startDate;
   final DateTime endDate;
   final List<GroupMemberSplit> members;
+  final int memberCount;
+  final bool isOwner;
   final DateTime updatedAt;
   final DateTime lastTouchedAt;
   final int sortOrder;
@@ -141,7 +173,11 @@ class TravelGroup {
     bool clearInviteCode = false,
     String? currency,
     double? budgetAmount,
+    DateTime? startDate,
+    DateTime? endDate,
     List<GroupMemberSplit>? members,
+    int? memberCount,
+    bool? isOwner,
     DateTime? updatedAt,
     DateTime? lastTouchedAt,
     int? sortOrder,
@@ -155,9 +191,11 @@ class TravelGroup {
       inviteCode: clearInviteCode ? null : (inviteCode ?? this.inviteCode),
       currency: currency ?? this.currency,
       budgetAmount: budgetAmount ?? this.budgetAmount,
-      startDate: startDate,
-      endDate: endDate,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
       members: members ?? this.members,
+      memberCount: memberCount ?? this.memberCount,
+      isOwner: isOwner ?? this.isOwner,
       updatedAt: updatedAt ?? this.updatedAt,
       lastTouchedAt: lastTouchedAt ?? this.lastTouchedAt,
       sortOrder: sortOrder ?? this.sortOrder,
@@ -168,7 +206,7 @@ class TravelGroup {
 
 /// Unified spending record for Daily Spending (`daily`) and Travel Group Spending (`group`).
 /// Persists original `amount` + `currency`, locked `exchangeRate`, and home `baseAmount`
-/// so historical totals never drift.
+/// from the backend so historical totals never drift.
 class ExpenseItem {
   const ExpenseItem({
     required this.id,
@@ -183,6 +221,8 @@ class ExpenseItem {
     this.groupId,
     required this.date,
     required this.note,
+    this.categorySnapshot,
+    this.paymentMethodSnapshot,
   });
 
   final String id;
@@ -197,6 +237,43 @@ class ExpenseItem {
   final String? groupId;
   final DateTime date;
   final String note;
+  final CategoryItem? categorySnapshot;
+  final PaymentMethodItem? paymentMethodSnapshot;
+
+  factory ExpenseItem.fromDto(ExpenseDto dto) {
+    return ExpenseItem(
+      id: dto.id,
+      scope: dto.usageMode == 'GROUP' ? ExpenseScope.group : ExpenseScope.daily,
+      amount: dto.amount,
+      currency: dto.currency,
+      exchangeRate: dto.exchangeRate,
+      baseAmount: dto.baseAmount,
+      groupAmount: dto.groupAmount,
+      categoryId: dto.categoryId,
+      paymentMethodId: dto.paymentMethodId,
+      groupId: dto.groupId,
+      date: dto.expenseDate,
+      note: dto.note,
+      categorySnapshot: dto.categoryName.isNotEmpty
+          ? CategoryItem(
+              id: dto.categoryId,
+              name: dto.categoryName,
+              icon: IconColorMapper.iconFromKey(dto.categoryIconKey),
+              color: IconColorMapper.colorFromHex(dto.categoryColorHex),
+            )
+          : null,
+      paymentMethodSnapshot: dto.paymentMethodName.isNotEmpty
+          ? PaymentMethodItem(
+              id: dto.paymentMethodId,
+              name: dto.paymentMethodName,
+              icon: IconColorMapper.iconFromKey(
+                dto.paymentMethodIconKey,
+                fallback: Icons.account_balance_wallet_outlined,
+              ),
+            )
+          : null,
+    );
+  }
 }
 
 class CategoryBreakdownEntry {
@@ -216,6 +293,7 @@ class CategoryBreakdownEntry {
 class FinanceUiState {
   const FinanceUiState({
     required this.isAuthenticated,
+    this.userId,
     required this.userName,
     required this.userEmail,
     this.accessToken,
@@ -230,12 +308,17 @@ class FinanceUiState {
     required this.paymentMethods,
     required this.groups,
     required this.expenses,
+    this.exchangeRatesBase = 'MYR',
+    this.exchangeRates = const {},
+    this.isSyncing = false,
+    this.syncError,
     this.groupSortMode = GroupSortMode.latestUpdated,
     this.groupModeFilter = GroupModeFilter.all,
     this.showHiddenGroups = false,
   });
 
   final bool isAuthenticated;
+  final String? userId;
   final String userName;
   final String userEmail;
   final String? accessToken;
@@ -250,12 +333,18 @@ class FinanceUiState {
   final List<PaymentMethodItem> paymentMethods;
   final List<TravelGroup> groups;
   final List<ExpenseItem> expenses;
+  final String exchangeRatesBase;
+  final Map<String, double> exchangeRates;
+  final bool isSyncing;
+  final String? syncError;
   final GroupSortMode groupSortMode;
   final GroupModeFilter groupModeFilter;
   final bool showHiddenGroups;
 
   FinanceUiState copyWith({
     bool? isAuthenticated,
+    String? userId,
+    bool clearUserId = false,
     String? userName,
     String? userEmail,
     String? accessToken,
@@ -271,12 +360,18 @@ class FinanceUiState {
     List<PaymentMethodItem>? paymentMethods,
     List<TravelGroup>? groups,
     List<ExpenseItem>? expenses,
+    String? exchangeRatesBase,
+    Map<String, double>? exchangeRates,
+    bool? isSyncing,
+    String? syncError,
+    bool clearSyncError = false,
     GroupSortMode? groupSortMode,
     GroupModeFilter? groupModeFilter,
     bool? showHiddenGroups,
   }) {
     return FinanceUiState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+      userId: clearUserId ? null : (userId ?? this.userId),
       userName: userName ?? this.userName,
       userEmail: userEmail ?? this.userEmail,
       accessToken: clearTokens ? null : (accessToken ?? this.accessToken),
@@ -292,6 +387,10 @@ class FinanceUiState {
       paymentMethods: paymentMethods ?? this.paymentMethods,
       groups: groups ?? this.groups,
       expenses: expenses ?? this.expenses,
+      exchangeRatesBase: exchangeRatesBase ?? this.exchangeRatesBase,
+      exchangeRates: exchangeRates ?? this.exchangeRates,
+      isSyncing: isSyncing ?? this.isSyncing,
+      syncError: clearSyncError ? null : (syncError ?? this.syncError),
       groupSortMode: groupSortMode ?? this.groupSortMode,
       groupModeFilter: groupModeFilter ?? this.groupModeFilter,
       showHiddenGroups: showHiddenGroups ?? this.showHiddenGroups,
@@ -312,6 +411,22 @@ class FinanceUiState {
   /// Effective monthly revenue: per-month override if present, else user default.
   double get monthlyRevenue =>
       selectedMonthRevenueOverride?.amount ?? defaultMonthlyRevenue;
+
+  /// Computes conversion rate `1 fromCurrency -> X toCurrency` from backend FX rates.
+  double rateBetween(String fromCurrency, String toCurrency) {
+    final from = fromCurrency.trim().toUpperCase();
+    final to = toCurrency.trim().toUpperCase();
+    if (from == to) return 1.0;
+
+    // `exchangeRates` stores: 1 exchangeRatesBase = rate[currency]
+    final baseToFrom =
+        from == exchangeRatesBase ? 1.0 : exchangeRates[from];
+    final baseToTo = to == exchangeRatesBase ? 1.0 : exchangeRates[to];
+    if (baseToFrom != null && baseToTo != null && baseToFrom > 0) {
+      return double.parse((baseToTo / baseToFrom).toStringAsFixed(6));
+    }
+    return 1.0;
+  }
 
   /// Strictly DAILY expenses in the selected month (Travel/Group expenses excluded).
   List<ExpenseItem> get dailyExpensesInSelectedMonth {
@@ -351,17 +466,22 @@ class FinanceUiState {
     final total = monthlyDailySpending;
     final totalsByCat = <String, double>{};
     final countsByCat = <String, int>{};
+    final snapshotByCat = <String, CategoryItem>{};
 
     for (final e in dailyExpensesInSelectedMonth) {
       totalsByCat[e.categoryId] = (totalsByCat[e.categoryId] ?? 0) + e.baseAmount;
       countsByCat[e.categoryId] = (countsByCat[e.categoryId] ?? 0) + 1;
+      if (e.categorySnapshot != null) {
+        snapshotByCat.putIfAbsent(e.categoryId, () => e.categorySnapshot!);
+      }
     }
 
     final entries = <CategoryBreakdownEntry>[];
     for (final entry in totalsByCat.entries) {
       final cat = categoryById(entry.key) ??
+          snapshotByCat[entry.key] ??
           const CategoryItem(
-            id: 'cat_other',
+            id: 'other',
             name: 'Other',
             icon: Icons.category_outlined,
             color: Color(0xFF6B7280),
@@ -398,8 +518,8 @@ class FinanceUiState {
   /// Total spent in a group denominated in the group's own currency (e.g., SGD / JPY).
   double spentForGroup(TravelGroup group) {
     return expensesForGroup(group.id).fold(0.0, (sum, e) {
-      final inGroupCurrency = e.groupAmount ??
-          (e.amount * CurrencyFormatter.estimateRate(e.currency, group.currency));
+      final inGroupCurrency =
+          e.groupAmount ?? (e.amount * rateBetween(e.currency, group.currency));
       return sum + inGroupCurrency;
     });
   }
@@ -413,13 +533,17 @@ class FinanceUiState {
 
   /// Group starting budget estimated in the user's home currency.
   double budgetForGroupInHomeCurrency(TravelGroup group) {
-    return group.budgetAmount *
-        CurrencyFormatter.estimateRate(group.currency, baseCurrency);
+    return group.budgetAmount * rateBetween(group.currency, baseCurrency);
   }
 
   CategoryItem? categoryById(String id) {
     for (final c in categories) {
       if (c.id == id) return c;
+    }
+    for (final e in expenses) {
+      if (e.categoryId == id && e.categorySnapshot != null) {
+        return e.categorySnapshot;
+      }
     }
     return null;
   }
@@ -427,6 +551,11 @@ class FinanceUiState {
   PaymentMethodItem? paymentMethodById(String id) {
     for (final pm in paymentMethods) {
       if (pm.id == id) return pm;
+    }
+    for (final e in expenses) {
+      if (e.paymentMethodId == id && e.paymentMethodSnapshot != null) {
+        return e.paymentMethodSnapshot;
+      }
     }
     return null;
   }
@@ -483,14 +612,29 @@ class FinanceUiState {
   }
 }
 
-/// Interactive in-memory state notifier aligned with the project scope
-/// (Monthly Revenue, Daily Spending + Category Drill-Down, Custom Categories/Payment Methods,
-/// Travel Groups with Invitation Codes & Currency Exchange).
-class FinanceUiNotifier extends Notifier<FinanceUiState> {
-  final _random = Random();
+/// Device-local UI metadata per group (`sortOrder`, `isVisible`, `lastTouchedAt`)
+/// preserved across backend reloads.
+class _GroupUiMeta {
+  const _GroupUiMeta({
+    required this.sortOrder,
+    required this.isVisible,
+    required this.lastTouchedAt,
+  });
 
-  /// Returns a strictly monotonic timestamp so rapid consecutive edits/opens
-  /// (and fast widget tests) always preserve deterministic ordering.
+  final int sortOrder;
+  final bool isVisible;
+  final DateTime lastTouchedAt;
+}
+
+/// Live Riverpod state notifier backed by the Spring Boot `/api/v1` REST API.
+/// Contains zero mock/demo data.
+class FinanceUiNotifier extends Notifier<FinanceUiState> {
+  final Map<String, _GroupUiMeta> _groupUiMeta = {};
+  final Set<String> _loadedRevenueMonths = {};
+  StreamSubscription<void>? _sessionExpiredSub;
+
+  FinanceApiClient get _api => ref.read(financeApiClientProvider);
+
   DateTime _nextTimestamp() {
     var candidate = DateTime.now();
     for (final g in state.groups) {
@@ -504,43 +648,6 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     return candidate;
   }
 
-  List<TravelGroup> _bumpGroupUpdatedAt(
-    List<TravelGroup> current,
-    Set<String> groupIds,
-    DateTime timestamp,
-  ) {
-    if (groupIds.isEmpty) return current;
-    return current.map((g) {
-      if (!groupIds.contains(g.id)) return g;
-      return g.copyWith(updatedAt: timestamp);
-    }).toList();
-  }
-
-  /// Joinable demo shared groups keyed by 6-digit invitation number so the
-  /// Join-by-Code flow can be tested offline before backend API wiring.
-  Map<String, TravelGroup> _demoJoinableGroups(DateTime now) => {
-        '739204': TravelGroup(
-          id: 'grp_bangkok_shared',
-          name: 'Bangkok Food Trip',
-          description: 'Weekend street food & night markets with friends',
-          mode: GroupMode.shared,
-          inviteCode: '739204',
-          currency: 'THB',
-          budgetAmount: 25000,
-          startDate: now.add(const Duration(days: 5)),
-          endDate: now.add(const Duration(days: 9)),
-          updatedAt: now,
-          lastTouchedAt: now,
-          sortOrder: 0,
-          isVisible: true,
-          members: [
-            const GroupMemberSplit(name: 'Darren', paid: 6200, share: 3100),
-            const GroupMemberSplit(name: 'Chloe', paid: 3100, share: 3100),
-            GroupMemberSplit(name: '${state.userName} (You)', paid: 0, share: 0),
-          ],
-        ),
-      };
-
   @override
   FinanceUiState build() {
     final now = DateTime.now();
@@ -548,298 +655,61 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     final storedSession = bootstrap?.session;
     final storedPrefs = bootstrap?.preferences;
 
-    // Real app launches (`main.dart`) always pass `appBootstrapDataProvider`:
-    // stay signed in when a valid session exists on disk, or open Login when none exists.
-    // Isolated widget tests without bootstrap keep demo-authenticated default.
-    final initialAuth =
-        bootstrap == null ? true : (storedSession?.isAuthenticated ?? false);
+    _sessionExpiredSub?.cancel();
+    _sessionExpiredSub =
+        ref.read(sessionExpiredEventsProvider).stream.listen((_) {
+      _handleSessionExpired();
+    });
+    ref.onDispose(() {
+      _sessionExpiredSub?.cancel();
+    });
+
+    final hasValidSession = storedSession != null &&
+        storedSession.isAuthenticated &&
+        (storedSession.accessToken ?? '').isNotEmpty;
+
+    if (hasValidSession) {
+      Future.microtask(refreshAllData);
+    }
 
     return FinanceUiState(
-      isAuthenticated: initialAuth,
-      userName: storedSession?.userName ?? 'Jayden',
-      userEmail: storedSession?.userEmail ?? 'jayden@example.com',
+      isAuthenticated: hasValidSession,
+      userId: storedSession?.userId,
+      userName: storedSession?.userName ?? '',
+      userEmail: storedSession?.userEmail ?? '',
       accessToken: storedSession?.accessToken,
       refreshToken: storedSession?.refreshToken,
       baseCurrency: storedPrefs?.baseCurrency ?? 'MYR',
-      defaultMonthlyRevenue: storedPrefs?.defaultMonthlyRevenue ?? 5800.00,
+      defaultMonthlyRevenue: storedPrefs?.defaultMonthlyRevenue ?? 0.0,
       monthlyRevenues: const {},
       themeMode: storedPrefs?.themeMode ?? ThemeMode.system,
       locale: Locale(storedPrefs?.localeCode ?? 'en'),
       selectedMonth: DateTime(now.year, now.month, 1),
-      categories: const [
-        CategoryItem(
-          id: 'cat_fnb',
-          name: 'Food & Beverage',
-          icon: Icons.restaurant_outlined,
-          color: Color(0xFFF97316),
-          isSystem: true,
-        ),
-        CategoryItem(
-          id: 'cat_item',
-          name: 'Item',
-          icon: Icons.shopping_bag_outlined,
-          color: Color(0xFFEC4899),
-          isSystem: true,
-        ),
-        CategoryItem(
-          id: 'cat_game',
-          name: 'Game',
-          icon: Icons.sports_esports_outlined,
-          color: Color(0xFF8B5CF6),
-          isSystem: true,
-        ),
-        CategoryItem(
-          id: 'cat_network',
-          name: 'Network Fee',
-          icon: Icons.wifi_outlined,
-          color: Color(0xFF06B6D4),
-          isSystem: true,
-        ),
-        CategoryItem(
-          id: 'cat_transport',
-          name: 'Transport',
-          icon: Icons.directions_transit_outlined,
-          color: Color(0xFF3B82F6),
-          isSystem: true,
-        ),
-        CategoryItem(
-          id: 'cat_bills',
-          name: 'Bills',
-          icon: Icons.receipt_long_outlined,
-          color: Color(0xFFEAB308),
-          isSystem: true,
-        ),
-        CategoryItem(
-          id: 'cat_other',
-          name: 'Other',
-          icon: Icons.category_outlined,
-          color: Color(0xFF6B7280),
-          isSystem: true,
-        ),
-      ],
-      paymentMethods: const [
-        PaymentMethodItem(
-          id: 'pm_cash',
-          name: 'Cash',
-          icon: Icons.payments_outlined,
-          isSystem: true,
-        ),
-        PaymentMethodItem(
-          id: 'pm_tng',
-          name: 'TNG',
-          icon: Icons.qr_code_scanner_rounded,
-          isSystem: true,
-        ),
-        PaymentMethodItem(
-          id: 'pm_debit',
-          name: 'Debit Card',
-          icon: Icons.credit_card_outlined,
-          isSystem: true,
-        ),
-        PaymentMethodItem(
-          id: 'pm_credit',
-          name: 'Credit Card',
-          icon: Icons.credit_score_outlined,
-          isSystem: true,
-        ),
-        PaymentMethodItem(
-          id: 'pm_other',
-          name: 'Other',
-          icon: Icons.more_horiz_rounded,
-          isSystem: true,
-        ),
-      ],
-      groups: [
-        TravelGroup(
-          id: 'grp_sg',
-          name: 'Singapore Trip 2026',
-          description: 'Marina Bay & Sentosa getaway',
-          mode: GroupMode.shared,
-          inviteCode: '482910',
-          currency: 'SGD',
-          budgetAmount: 1000,
-          startDate: DateTime(now.year, now.month, 12),
-          endDate: DateTime(now.year, now.month, 16),
-          updatedAt: now.subtract(const Duration(hours: 2)),
-          lastTouchedAt: now.subtract(const Duration(hours: 2)),
-          sortOrder: 0,
-          isVisible: true,
-          members: const [
-            GroupMemberSplit(name: 'Jayden (You)', paid: 120.00, share: 69.34),
-            GroupMemberSplit(name: 'Alex', paid: 88.00, share: 69.33),
-            GroupMemberSplit(name: 'Mei', paid: 0.00, share: 69.33),
-          ],
-        ),
-        TravelGroup(
-          id: 'grp_japan',
-          name: 'Japan Winter Trip',
-          description: 'Solo Tokyo & Kyoto itinerary',
-          mode: GroupMode.personal,
-          currency: 'JPY',
-          budgetAmount: 150000,
-          startDate: DateTime(now.year, now.month, 2),
-          endDate: DateTime(now.year, now.month, 10),
-          updatedAt: now.subtract(const Duration(days: 2)),
-          lastTouchedAt: now.subtract(const Duration(days: 2)),
-          sortOrder: 1,
-          isVisible: true,
-        ),
-      ],
-      expenses: [
-        // Daily spending (feeds Monthly View & Category Breakdown)
-        ExpenseItem(
-          id: 'exp_1',
-          scope: ExpenseScope.daily,
-          amount: 18.50,
-          currency: 'MYR',
-          exchangeRate: 1.0,
-          baseAmount: 18.50,
-          categoryId: 'cat_fnb',
-          paymentMethodId: 'pm_tng',
-          date: now,
-          note: 'Chicken rice & iced tea',
-        ),
-        ExpenseItem(
-          id: 'exp_2',
-          scope: ExpenseScope.daily,
-          amount: 42.00,
-          currency: 'MYR',
-          exchangeRate: 1.0,
-          baseAmount: 42.00,
-          categoryId: 'cat_fnb',
-          paymentMethodId: 'pm_credit',
-          date: now.subtract(const Duration(days: 1)),
-          note: 'Dinner with colleagues',
-        ),
-        ExpenseItem(
-          id: 'exp_3',
-          scope: ExpenseScope.daily,
-          amount: 149.00,
-          currency: 'MYR',
-          exchangeRate: 1.0,
-          baseAmount: 149.00,
-          categoryId: 'cat_network',
-          paymentMethodId: 'pm_debit',
-          date: now.subtract(const Duration(days: 1)),
-          note: 'Home Fiber Internet & 5G plan',
-        ),
-        ExpenseItem(
-          id: 'exp_4',
-          scope: ExpenseScope.daily,
-          amount: 120.00,
-          currency: 'MYR',
-          exchangeRate: 1.0,
-          baseAmount: 120.00,
-          categoryId: 'cat_game',
-          paymentMethodId: 'pm_credit',
-          date: now.subtract(const Duration(days: 2)),
-          note: 'Steam winter sale bundle',
-        ),
-        ExpenseItem(
-          id: 'exp_5',
-          scope: ExpenseScope.daily,
-          amount: 85.50,
-          currency: 'MYR',
-          exchangeRate: 1.0,
-          baseAmount: 85.50,
-          categoryId: 'cat_item',
-          paymentMethodId: 'pm_tng',
-          date: now.subtract(const Duration(days: 3)),
-          note: 'USB-C cable & desk mat',
-        ),
-        ExpenseItem(
-          id: 'exp_6',
-          scope: ExpenseScope.daily,
-          amount: 32.00,
-          currency: 'MYR',
-          exchangeRate: 1.0,
-          baseAmount: 32.00,
-          categoryId: 'cat_transport',
-          paymentMethodId: 'pm_tng',
-          date: now.subtract(const Duration(days: 4)),
-          note: 'LRT pass & Grab ride',
-        ),
-        ExpenseItem(
-          id: 'exp_7',
-          scope: ExpenseScope.daily,
-          amount: 180.00,
-          currency: 'MYR',
-          exchangeRate: 1.0,
-          baseAmount: 180.00,
-          categoryId: 'cat_bills',
-          paymentMethodId: 'pm_debit',
-          date: now.subtract(const Duration(days: 5)),
-          note: 'Electricity & water bill',
-        ),
-
-        // Travel Group spending (strictly separate from Daily / Monthly View)
-        ExpenseItem(
-          id: 'exp_g1',
-          scope: ExpenseScope.group,
-          amount: 120.00,
-          currency: 'SGD',
-          exchangeRate: 3.30,
-          baseAmount: 396.00,
-          groupAmount: 120.00,
-          categoryId: 'cat_fnb',
-          paymentMethodId: 'pm_credit',
-          groupId: 'grp_sg',
-          date: now.subtract(const Duration(days: 1)),
-          note: 'Chilli crab dinner at Marina Bay',
-        ),
-        ExpenseItem(
-          id: 'exp_g2',
-          scope: ExpenseScope.group,
-          amount: 88.00,
-          currency: 'SGD',
-          exchangeRate: 3.30,
-          baseAmount: 290.40,
-          groupAmount: 88.00,
-          categoryId: 'cat_transport',
-          paymentMethodId: 'pm_credit',
-          groupId: 'grp_sg',
-          date: now.subtract(const Duration(days: 2)),
-          note: 'Universal Studios & Sentosa Express',
-        ),
-        ExpenseItem(
-          id: 'exp_g3',
-          scope: ExpenseScope.group,
-          amount: 14500,
-          currency: 'JPY',
-          exchangeRate: 0.0295,
-          baseAmount: 427.75,
-          groupAmount: 14500,
-          categoryId: 'cat_transport',
-          paymentMethodId: 'pm_credit',
-          groupId: 'grp_japan',
-          date: now.subtract(const Duration(days: 3)),
-          note: 'Shinkansen ticket Tokyo → Kyoto',
-        ),
-        ExpenseItem(
-          id: 'exp_g4',
-          scope: ExpenseScope.group,
-          amount: 8200,
-          currency: 'JPY',
-          exchangeRate: 0.0295,
-          baseAmount: 241.90,
-          groupAmount: 8200,
-          categoryId: 'cat_fnb',
-          paymentMethodId: 'pm_cash',
-          groupId: 'grp_japan',
-          date: now.subtract(const Duration(days: 4)),
-          note: 'Ichiran ramen & Shibuya snacks',
-        ),
-      ],
+      categories: const [],
+      paymentMethods: const [],
+      groups: const [],
+      expenses: const [],
     );
   }
 
-  static String _displayNameFromEmail(String email, String fallback) {
-    final trimmed = email.trim();
-    if (trimmed.isEmpty) return fallback;
-    if (trimmed.toLowerCase() == 'jayden@example.com') return 'Jayden';
-    final prefix = trimmed.split('@').first.trim();
-    if (prefix.isEmpty) return fallback;
-    return prefix[0].toUpperCase() + prefix.substring(1);
+  void _handleSessionExpired() {
+    _groupUiMeta.clear();
+    _loadedRevenueMonths.clear();
+    state = state.copyWith(
+      isAuthenticated: false,
+      clearUserId: true,
+      clearTokens: true,
+      userName: '',
+      userEmail: '',
+      categories: const [],
+      paymentMethods: const [],
+      groups: const [],
+      expenses: const [],
+      monthlyRevenues: const {},
+      exchangeRates: const {},
+      isSyncing: false,
+      clearSyncError: true,
+    );
   }
 
   Future<void> _persistPreferences() {
@@ -853,97 +723,415 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         );
   }
 
-  /// Signs the user in and persists the encrypted session (including JWT slots
-  /// ready for Spring Boot `/api/v1/auth/login` & `/refresh`) across restarts.
-  Future<void> signIn({
-    required String email,
-    String? name,
-    String? accessToken,
-    String? refreshToken,
-  }) async {
-    final cleanEmail = email.trim();
-    final resolvedEmail = cleanEmail.isNotEmpty ? cleanEmail : state.userEmail;
-    final cleanName = (name ?? '').trim();
-    final resolvedName = cleanName.isNotEmpty
-        ? cleanName
-        : _displayNameFromEmail(resolvedEmail, state.userName);
-
-    state = state.copyWith(
-      isAuthenticated: true,
-      userName: resolvedName,
-      userEmail: resolvedEmail,
-      accessToken: accessToken,
-      refreshToken: refreshToken,
-    );
+  Future<void> _applyAuthSession(AuthSessionDto auth) async {
+    final user = auth.user;
 
     await ref.read(authSessionStorageProvider).saveSession(
           StoredAuthSession(
             isAuthenticated: true,
-            userName: resolvedName,
-            userEmail: resolvedEmail,
-            accessToken: state.accessToken,
-            refreshToken: state.refreshToken,
+            userId: user.id,
+            userName: user.displayName,
+            userEmail: user.email,
+            accessToken: auth.accessToken,
+            refreshToken: auth.refreshToken,
           ),
         );
-  }
 
-  /// Clears stored tokens and auth session so restarting stays logged out.
-  Future<void> signOut() async {
     state = state.copyWith(
-      isAuthenticated: false,
-      clearTokens: true,
+      isAuthenticated: true,
+      userId: user.id,
+      userName: user.displayName,
+      userEmail: user.email,
+      accessToken: auth.accessToken,
+      refreshToken: auth.refreshToken,
+      baseCurrency: user.baseCurrency,
+      defaultMonthlyRevenue: user.defaultMonthlyRevenue,
+      themeMode: user.themeMode,
+      locale: Locale(user.language),
+      clearSyncError: true,
     );
-    await ref.read(authSessionStorageProvider).clearSession();
+
+    await _persistPreferences();
+    await refreshAllData();
   }
 
-  void setAuthenticated(bool value, {String? name, String? email}) {
-    if (value) {
-      unawaited(
-        signIn(
-          email: email ?? state.userEmail,
-          name: name,
-        ),
+  // ---------------------------------------------------------------------------
+  // Authentication
+  // ---------------------------------------------------------------------------
+
+  Future<void> login({
+    required String email,
+    required String password,
+  }) async {
+    final auth = await _api.login(email: email, password: password);
+    await _applyAuthSession(auth);
+  }
+
+  Future<void> register({
+    required String displayName,
+    required String email,
+    required String password,
+    required String baseCurrency,
+    required double defaultMonthlyRevenue,
+  }) async {
+    final auth = await _api.register(
+      email: email,
+      password: password,
+      displayName: displayName,
+      baseCurrency: baseCurrency,
+      defaultMonthlyRevenue: defaultMonthlyRevenue,
+      themeMode: state.themeMode,
+      language: state.locale.languageCode,
+    );
+    await _applyAuthSession(auth);
+  }
+
+  /// Revokes refresh token on the backend (best-effort) and clears local storage.
+  Future<void> signOut() async {
+    final refreshToken = state.refreshToken;
+    try {
+      if (state.isAuthenticated) {
+        await _api.logout(refreshToken: refreshToken);
+      }
+    } catch (_) {
+      // Clear local session even if backend is unreachable.
+    }
+
+    await ref.read(authSessionStorageProvider).clearSession();
+    _handleSessionExpired();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Full Backend Hydration & Pull-to-Refresh
+  // ---------------------------------------------------------------------------
+
+  Future<void> refreshAllData() async {
+    if (!state.isAuthenticated) return;
+
+    state = state.copyWith(isSyncing: true, clearSyncError: true);
+    try {
+      final selectedMonthKey = state.selectedMonthKey;
+      final profileFuture = _api.getMe();
+      final categoriesFuture = _api.listCategories();
+      final methodsFuture = _api.listPaymentMethods();
+      final groupsFuture = _api.listGroups();
+      final dailyExpensesFuture = _fetchAllExpenses(usageMode: 'DAILY');
+      final monthRevenueFuture = _api.getMonthlyRevenue(selectedMonthKey);
+
+      final profile = await profileFuture;
+      final categories = await categoriesFuture;
+      final methods = await methodsFuture;
+      final groupDtos = await groupsFuture;
+      final dailyExpenses = await dailyExpensesFuture;
+      final monthRevenue = await monthRevenueFuture;
+
+      ExchangeRatesDto? ratesDto;
+      try {
+        ratesDto = await _api.getExchangeRates(base: profile.baseCurrency);
+      } catch (_) {
+        // Non-fatal if currency is outside baseline FX table.
+      }
+
+      // Fetch expenses and settlements (for shared groups) in parallel.
+      final groupExpensesList = await Future.wait(
+        groupDtos.map((g) => _fetchAllExpenses(groupId: g.id)),
       );
-    } else {
-      unawaited(signOut());
+      final groupSettlementsList = await Future.wait(
+        groupDtos.map((g) async {
+          if (g.mode != 'SHARED') return null;
+          try {
+            return await _api.getGroupSettlements(g.id);
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
+
+      final mappedGroups = <TravelGroup>[];
+      for (var i = 0; i < groupDtos.length; i++) {
+        final dto = groupDtos[i];
+        final settlement = groupSettlementsList[i];
+        mappedGroups.add(
+          _mapGroupDto(
+            dto,
+            fallbackSortOrder: i,
+            settlement: settlement,
+            currentUserId: profile.id,
+          ),
+        );
+      }
+
+      final allExpenses = <ExpenseItem>[
+        ...dailyExpenses.map(ExpenseItem.fromDto),
+        for (final list in groupExpensesList) ...list.map(ExpenseItem.fromDto),
+      ];
+
+      final revenues = Map<String, MonthlyRevenueEntry>.from(state.monthlyRevenues);
+      if (monthRevenue.isDefault) {
+        revenues.remove(selectedMonthKey);
+      } else {
+        revenues[selectedMonthKey] = MonthlyRevenueEntry(
+          yearMonth: monthRevenue.yearMonth,
+          amount: monthRevenue.amount,
+          note: monthRevenue.note,
+        );
+      }
+      _loadedRevenueMonths.add(selectedMonthKey);
+
+      if (!state.isAuthenticated) return;
+
+      state = state.copyWith(
+        userId: profile.id,
+        userName: profile.displayName,
+        userEmail: profile.email,
+        baseCurrency: profile.baseCurrency,
+        defaultMonthlyRevenue: profile.defaultMonthlyRevenue,
+        themeMode: profile.themeMode,
+        locale: Locale(profile.language),
+        categories: categories.map(CategoryItem.fromDto).toList(),
+        paymentMethods: methods.map(PaymentMethodItem.fromDto).toList(),
+        groups: mappedGroups,
+        expenses: allExpenses,
+        monthlyRevenues: revenues,
+        exchangeRatesBase: ratesDto?.base ?? profile.baseCurrency,
+        exchangeRates: ratesDto?.rates ?? state.exchangeRates,
+        isSyncing: false,
+        clearSyncError: true,
+      );
+
+      await _persistPreferences();
+    } on ApiException catch (e) {
+      if (e.isUnauthorized) return;
+      state = state.copyWith(isSyncing: false, syncError: e.message);
+    } catch (e) {
+      state = state.copyWith(isSyncing: false, syncError: e.toString());
     }
   }
 
-  void setThemeMode(ThemeMode mode) {
+  Future<List<ExpenseDto>> _fetchAllExpenses({
+    String? usageMode,
+    String? groupId,
+  }) async {
+    final results = <ExpenseDto>[];
+    var page = 0;
+    while (true) {
+      final batch = await _api.listExpenses(
+        usageMode: usageMode,
+        groupId: groupId,
+        page: page,
+        size: 100,
+      );
+      results.addAll(batch.content);
+      if (batch.last || batch.content.isEmpty || page >= 10) break;
+      page++;
+    }
+    return results;
+  }
+
+  TravelGroup _mapGroupDto(
+    GroupDto dto, {
+    required int fallbackSortOrder,
+    GroupSettlementDto? settlement,
+    String? currentUserId,
+  }) {
+    final existingMeta = _groupUiMeta[dto.id];
+    final sortOrder = existingMeta?.sortOrder ?? fallbackSortOrder;
+    final isVisible = existingMeta?.isVisible ?? true;
+    final lastTouchedAt = existingMeta?.lastTouchedAt ?? dto.updatedAt;
+
+    _groupUiMeta[dto.id] = _GroupUiMeta(
+      sortOrder: sortOrder,
+      isVisible: isVisible,
+      lastTouchedAt: lastTouchedAt,
+    );
+
+    final members = settlement != null
+        ? settlement.memberBalances
+            .map(
+              (m) => GroupMemberSplit(
+                userId: m.userId,
+                name: m.userId == currentUserId
+                    ? '${m.displayName} (You)'
+                    : m.displayName,
+                paid: m.totalPaid,
+                share: m.totalShare,
+                netBalance: m.netBalance,
+              ),
+            )
+            .toList()
+        : (state.groupById(dto.id)?.members ?? const <GroupMemberSplit>[]);
+
+    return TravelGroup(
+      id: dto.id,
+      name: dto.name,
+      description: dto.description,
+      mode: dto.mode == 'SHARED' ? GroupMode.shared : GroupMode.personal,
+      inviteCode: dto.inviteCode,
+      currency: dto.currency,
+      budgetAmount: dto.budgetAmount,
+      startDate: dto.startDate ?? dto.createdAt,
+      endDate: dto.endDate ?? dto.createdAt.add(const Duration(days: 7)),
+      members: members,
+      memberCount: dto.memberCount,
+      isOwner: dto.role == 'OWNER',
+      updatedAt: dto.updatedAt,
+      lastTouchedAt: lastTouchedAt,
+      sortOrder: sortOrder,
+      isVisible: isVisible,
+    );
+  }
+
+  Future<void> _refreshGroupSettlements(String groupId) async {
+    final group = state.groupById(groupId);
+    if (group == null || group.mode != GroupMode.shared) return;
+    try {
+      final settlement = await _api.getGroupSettlements(groupId);
+      final currentUserId = state.userId;
+      final members = settlement.memberBalances
+          .map(
+            (m) => GroupMemberSplit(
+              userId: m.userId,
+              name: m.userId == currentUserId
+                  ? '${m.displayName} (You)'
+                  : m.displayName,
+              paid: m.totalPaid,
+              share: m.totalShare,
+              netBalance: m.netBalance,
+            ),
+          )
+          .toList();
+      state = state.copyWith(
+        groups: state.groups
+            .map(
+              (g) => g.id == groupId
+                  ? g.copyWith(members: members, memberCount: members.length)
+                  : g,
+            )
+            .toList(),
+      );
+    } catch (_) {
+      // Keep existing members if transient error occurs.
+    }
+  }
+
+  Future<void> _loadMonthlyRevenueIfNeeded(String yearMonth) async {
+    if (!state.isAuthenticated || _loadedRevenueMonths.contains(yearMonth)) {
+      return;
+    }
+    try {
+      final dto = await _api.getMonthlyRevenue(yearMonth);
+      _loadedRevenueMonths.add(yearMonth);
+      final updated =
+          Map<String, MonthlyRevenueEntry>.from(state.monthlyRevenues);
+      if (dto.isDefault) {
+        updated.remove(yearMonth);
+      } else {
+        updated[yearMonth] = MonthlyRevenueEntry(
+          yearMonth: dto.yearMonth,
+          amount: dto.amount,
+          note: dto.note,
+        );
+      }
+      state = state.copyWith(monthlyRevenues: updated);
+    } catch (_) {
+      // Fallback safely to default monthly revenue on transient network issue.
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // User Profile & App Preferences
+  // ---------------------------------------------------------------------------
+
+  Future<void> setThemeMode(ThemeMode mode) async {
     state = state.copyWith(themeMode: mode);
-    unawaited(_persistPreferences());
+    await _persistPreferences();
+    if (state.isAuthenticated) {
+      try {
+        await _api.updateMe(themeMode: mode);
+      } catch (_) {
+        // Local preference already updated; will reconcile on next sync.
+      }
+    }
   }
 
-  void setLocale(Locale locale) {
+  Future<void> setLocale(Locale locale) async {
     state = state.copyWith(locale: locale);
-    unawaited(_persistPreferences());
+    await _persistPreferences();
+    if (state.isAuthenticated) {
+      try {
+        await _api.updateMe(language: locale.languageCode);
+      } catch (_) {
+        // Local preference already updated.
+      }
+    }
   }
 
-  void setBaseCurrency(String currency) {
-    state = state.copyWith(baseCurrency: currency);
-    unawaited(_persistPreferences());
+  Future<void> setBaseCurrency(String currency) async {
+    final normalized = currency.trim().toUpperCase();
+    final previous = state.baseCurrency;
+    state = state.copyWith(baseCurrency: normalized);
+    await _persistPreferences();
+    if (!state.isAuthenticated) return;
+
+    try {
+      final updated = await _api.updateMe(baseCurrency: normalized);
+      ExchangeRatesDto? ratesDto;
+      try {
+        ratesDto = await _api.getExchangeRates(base: updated.baseCurrency);
+      } catch (_) {}
+      state = state.copyWith(
+        baseCurrency: updated.baseCurrency,
+        exchangeRatesBase: ratesDto?.base ?? updated.baseCurrency,
+        exchangeRates: ratesDto?.rates ?? state.exchangeRates,
+      );
+      await _persistPreferences();
+    } catch (_) {
+      state = state.copyWith(baseCurrency: previous);
+      await _persistPreferences();
+      rethrow;
+    }
   }
 
-  void setDefaultMonthlyRevenue(double amount) {
-    state = state.copyWith(defaultMonthlyRevenue: amount < 0 ? 0 : amount);
-    unawaited(_persistPreferences());
+  Future<void> setDefaultMonthlyRevenue(double amount) async {
+    final safeAmount = amount < 0 ? 0.0 : amount;
+    if (state.isAuthenticated) {
+      final updated = await _api.updateMe(defaultMonthlyRevenue: safeAmount);
+      state = state.copyWith(
+        defaultMonthlyRevenue: updated.defaultMonthlyRevenue,
+      );
+    } else {
+      state = state.copyWith(defaultMonthlyRevenue: safeAmount);
+    }
+    await _persistPreferences();
   }
 
-  void setMonthlyRevenueOverride(
+  // ---------------------------------------------------------------------------
+  // Monthly Revenue Overrides
+  // ---------------------------------------------------------------------------
+
+  Future<void> setMonthlyRevenueOverride(
     String yearMonth,
     double amount, {
     String note = '',
-  }) {
+  }) async {
+    final dto = await _api.upsertMonthlyRevenue(
+      yearMonth: yearMonth,
+      amount: amount < 0 ? 0.0 : amount,
+      note: note,
+    );
+    _loadedRevenueMonths.add(yearMonth);
     final updated = Map<String, MonthlyRevenueEntry>.from(state.monthlyRevenues);
     updated[yearMonth] = MonthlyRevenueEntry(
-      yearMonth: yearMonth,
-      amount: amount < 0 ? 0 : amount,
-      note: note.trim(),
+      yearMonth: dto.yearMonth,
+      amount: dto.amount,
+      note: dto.note,
     );
     state = state.copyWith(monthlyRevenues: updated);
   }
 
-  void clearMonthlyRevenueOverride(String yearMonth) {
+  Future<void> clearMonthlyRevenueOverride(String yearMonth) async {
+    await _api.deleteMonthlyRevenue(yearMonth);
+    _loadedRevenueMonths.add(yearMonth);
     final updated = Map<String, MonthlyRevenueEntry>.from(state.monthlyRevenues)
       ..remove(yearMonth);
     state = state.copyWith(monthlyRevenues: updated);
@@ -951,12 +1139,16 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
 
   void shiftMonth(int monthDelta) {
     final current = state.selectedMonth;
-    state = state.copyWith(
-      selectedMonth: DateTime(current.year, current.month + monthDelta, 1),
-    );
+    final nextMonth = DateTime(current.year, current.month + monthDelta, 1);
+    state = state.copyWith(selectedMonth: nextMonth);
+    unawaited(_loadMonthlyRevenueIfNeeded(FinanceUiState.yearMonthKey(nextMonth)));
   }
 
-  void addExpense({
+  // ---------------------------------------------------------------------------
+  // Expenses (Daily Spending & Travel Group Spending)
+  // ---------------------------------------------------------------------------
+
+  Future<void> addExpense({
     required ExpenseScope scope,
     required double amount,
     required String currency,
@@ -966,44 +1158,36 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     String? groupId,
     required DateTime date,
     required String note,
-  }) {
-    final baseAmount = amount * exchangeRate;
-    final group = scope == ExpenseScope.group && groupId != null
-        ? state.groupById(groupId)
-        : null;
-    final groupAmount = group != null
-        ? amount * CurrencyFormatter.estimateRate(currency, group.currency)
-        : null;
-
-    final newExpense = ExpenseItem(
-      id: 'exp_${DateTime.now().microsecondsSinceEpoch}',
-      scope: scope,
-      amount: amount,
-      currency: currency,
-      exchangeRate: exchangeRate,
-      baseAmount: baseAmount,
-      groupAmount: groupAmount,
+  }) async {
+    final dto = await _api.createExpense(
+      usageMode: scope == ExpenseScope.group ? 'GROUP' : 'DAILY',
+      groupId: scope == ExpenseScope.group ? groupId : null,
       categoryId: categoryId,
       paymentMethodId: paymentMethodId,
-      groupId: scope == ExpenseScope.group ? groupId : null,
-      date: date,
-      note: note.trim(),
+      amount: amount,
+      currency: currency,
+      exchangeRate: currency == state.baseCurrency ? null : exchangeRate,
+      expenseDate: date,
+      note: note,
     );
 
-    final affectedGroupIds = <String>{
-      if (scope == ExpenseScope.group && groupId != null) groupId,
-    };
+    final created = ExpenseItem.fromDto(dto);
+    final now = _nextTimestamp();
     state = state.copyWith(
-      expenses: [newExpense, ...state.expenses],
-      groups: _bumpGroupUpdatedAt(
-        state.groups,
-        affectedGroupIds,
-        _nextTimestamp(),
-      ),
+      expenses: [created, ...state.expenses],
+      groups: scope == ExpenseScope.group && groupId != null
+          ? state.groups
+              .map((g) => g.id == groupId ? g.copyWith(updatedAt: now) : g)
+              .toList()
+          : state.groups,
     );
+
+    if (scope == ExpenseScope.group && groupId != null) {
+      await _refreshGroupSettlements(groupId);
+    }
   }
 
-  void updateExpense({
+  Future<void> updateExpense({
     required String id,
     required ExpenseScope scope,
     required double amount,
@@ -1014,270 +1198,250 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     String? groupId,
     required DateTime date,
     required String note,
-  }) {
-    final baseAmount = amount * exchangeRate;
-    final group = scope == ExpenseScope.group && groupId != null
-        ? state.groupById(groupId)
-        : null;
-    final groupAmount = group != null
-        ? amount * CurrencyFormatter.estimateRate(currency, group.currency)
-        : null;
+  }) async {
+    final previousGroupId = state.expenseById(id)?.groupId;
 
+    final dto = await _api.updateExpense(
+      id: id,
+      usageMode: scope == ExpenseScope.group ? 'GROUP' : 'DAILY',
+      groupId: scope == ExpenseScope.group ? groupId : null,
+      categoryId: categoryId,
+      paymentMethodId: paymentMethodId,
+      amount: amount,
+      currency: currency,
+      exchangeRate: currency == state.baseCurrency ? null : exchangeRate,
+      expenseDate: date,
+      note: note,
+    );
+
+    final updatedItem = ExpenseItem.fromDto(dto);
     final affectedGroupIds = <String>{
+      ?previousGroupId,
       if (scope == ExpenseScope.group && groupId != null) groupId,
     };
-
-    final updated = state.expenses.map((e) {
-      if (e.id != id) return e;
-      if (e.groupId != null) affectedGroupIds.add(e.groupId!);
-      return ExpenseItem(
-        id: id,
-        scope: scope,
-        amount: amount,
-        currency: currency,
-        exchangeRate: exchangeRate,
-        baseAmount: baseAmount,
-        groupAmount: groupAmount,
-        categoryId: categoryId,
-        paymentMethodId: paymentMethodId,
-        groupId: scope == ExpenseScope.group ? groupId : null,
-        date: date,
-        note: note.trim(),
-      );
-    }).toList();
+    final now = _nextTimestamp();
 
     state = state.copyWith(
-      expenses: updated,
-      groups: _bumpGroupUpdatedAt(
-        state.groups,
-        affectedGroupIds,
-        _nextTimestamp(),
-      ),
+      expenses: state.expenses
+          .map((e) => e.id == id ? updatedItem : e)
+          .toList(),
+      groups: affectedGroupIds.isEmpty
+          ? state.groups
+          : state.groups
+              .map(
+                (g) => affectedGroupIds.contains(g.id)
+                    ? g.copyWith(updatedAt: now)
+                    : g,
+              )
+              .toList(),
     );
+
+    for (final gid in affectedGroupIds) {
+      await _refreshGroupSettlements(gid);
+    }
   }
 
-  void deleteExpense(String id) {
-    final affectedGroupIds = <String>{};
-    for (final e in state.expenses) {
-      if (e.id == id && e.groupId != null) {
-        affectedGroupIds.add(e.groupId!);
-      }
-    }
+  Future<void> deleteExpense(String id) async {
+    final existing = state.expenseById(id);
+    await _api.deleteExpense(id);
+
+    final affectedGroupId = existing?.groupId;
+    final now = _nextTimestamp();
+
     state = state.copyWith(
       expenses: state.expenses.where((e) => e.id != id).toList(),
-      groups: _bumpGroupUpdatedAt(
-        state.groups,
-        affectedGroupIds,
-        _nextTimestamp(),
-      ),
+      groups: affectedGroupId == null
+          ? state.groups
+          : state.groups
+              .map(
+                (g) => g.id == affectedGroupId
+                    ? g.copyWith(updatedAt: now)
+                    : g,
+              )
+              .toList(),
     );
+
+    if (affectedGroupId != null) {
+      await _refreshGroupSettlements(affectedGroupId);
+    }
   }
 
-  // --- Custom Spending Categories CRUD (system defaults remain read-only) ---
+  // ---------------------------------------------------------------------------
+  // Spending Categories CRUD
+  // ---------------------------------------------------------------------------
 
-  void addCategory({
+  Future<void> addCategory({
     required String name,
     required IconData icon,
     required Color color,
-  }) {
-    final item = CategoryItem(
-      id: 'cat_custom_${DateTime.now().microsecondsSinceEpoch}',
-      name: name.trim(),
+  }) async {
+    final dto = await _api.createCategory(name: name, icon: icon, color: color);
+    state = state.copyWith(
+      categories: [...state.categories, CategoryItem.fromDto(dto)],
+    );
+  }
+
+  Future<void> updateCategory({
+    required String id,
+    required String name,
+    required IconData icon,
+    required Color color,
+  }) async {
+    final dto = await _api.updateCategory(
+      id: id,
+      name: name,
       icon: icon,
       color: color,
-      isSystem: false,
     );
-    state = state.copyWith(categories: [...state.categories, item]);
+    final updatedItem = CategoryItem.fromDto(dto);
+    state = state.copyWith(
+      categories: state.categories
+          .map((c) => c.id == id ? updatedItem : c)
+          .toList(),
+    );
   }
 
-  void updateCategory({
-    required String id,
-    required String name,
-    required IconData icon,
-    required Color color,
-  }) {
-    final updated = state.categories.map((c) {
-      if (c.id != id || c.isSystem) return c;
-      return c.copyWith(name: name.trim(), icon: icon, color: color);
-    }).toList();
-    state = state.copyWith(categories: updated);
-  }
-
-  void deleteCategory(String id) {
+  Future<void> deleteCategory(String id) async {
     final target = state.categoryById(id);
     if (target == null || target.isSystem) return;
-
-    // Safely reassign existing expenses referencing this custom category to Other.
-    final reassignedExpenses = state.expenses.map((e) {
-      if (e.categoryId != id) return e;
-      return ExpenseItem(
-        id: e.id,
-        scope: e.scope,
-        amount: e.amount,
-        currency: e.currency,
-        exchangeRate: e.exchangeRate,
-        baseAmount: e.baseAmount,
-        groupAmount: e.groupAmount,
-        categoryId: 'cat_other',
-        paymentMethodId: e.paymentMethodId,
-        groupId: e.groupId,
-        date: e.date,
-        note: e.note,
-      );
-    }).toList();
-
+    await _api.deleteCategory(id);
     state = state.copyWith(
       categories: state.categories.where((c) => c.id != id).toList(),
-      expenses: reassignedExpenses,
     );
   }
 
-  // --- Custom Payment Methods CRUD (selection tags only; system defaults read-only) ---
+  // ---------------------------------------------------------------------------
+  // Payment Methods CRUD (selection tags only; no balances or transfers)
+  // ---------------------------------------------------------------------------
 
-  void addPaymentMethod({
+  Future<void> addPaymentMethod({
     required String name,
     required IconData icon,
-  }) {
-    final item = PaymentMethodItem(
-      id: 'pm_custom_${DateTime.now().microsecondsSinceEpoch}',
-      name: name.trim(),
-      icon: icon,
-      isSystem: false,
+  }) async {
+    final dto = await _api.createPaymentMethod(name: name, icon: icon);
+    state = state.copyWith(
+      paymentMethods: [...state.paymentMethods, PaymentMethodItem.fromDto(dto)],
     );
-    state = state.copyWith(paymentMethods: [...state.paymentMethods, item]);
   }
 
-  void updatePaymentMethod({
+  Future<void> updatePaymentMethod({
     required String id,
     required String name,
     required IconData icon,
-  }) {
-    final updated = state.paymentMethods.map((pm) {
-      if (pm.id != id || pm.isSystem) return pm;
-      return pm.copyWith(name: name.trim(), icon: icon);
-    }).toList();
-    state = state.copyWith(paymentMethods: updated);
-  }
-
-  void deletePaymentMethod(String id) {
-    final target = state.paymentMethodById(id);
-    if (target == null || target.isSystem) return;
-
-    // Safely reassign existing expenses referencing this custom payment method to Other.
-    final reassignedExpenses = state.expenses.map((e) {
-      if (e.paymentMethodId != id) return e;
-      return ExpenseItem(
-        id: e.id,
-        scope: e.scope,
-        amount: e.amount,
-        currency: e.currency,
-        exchangeRate: e.exchangeRate,
-        baseAmount: e.baseAmount,
-        groupAmount: e.groupAmount,
-        categoryId: e.categoryId,
-        paymentMethodId: 'pm_other',
-        groupId: e.groupId,
-        date: e.date,
-        note: e.note,
-      );
-    }).toList();
-
+  }) async {
+    final dto = await _api.updatePaymentMethod(
+      id: id,
+      name: name,
+      icon: icon,
+    );
+    final updatedItem = PaymentMethodItem.fromDto(dto);
     state = state.copyWith(
-      paymentMethods: state.paymentMethods.where((pm) => pm.id != id).toList(),
-      expenses: reassignedExpenses,
+      paymentMethods: state.paymentMethods
+          .map((pm) => pm.id == id ? updatedItem : pm)
+          .toList(),
     );
   }
 
-  // --- Travel / Special-Situation Groups (Invitation Codes & Joining) ---
-
-  String _generateSixDigitCode() {
-    final existing = state.groups.map((g) => g.inviteCode).toSet();
-    for (var i = 0; i < 20; i++) {
-      final candidate = (100000 + _random.nextInt(900000)).toString();
-      if (!existing.contains(candidate)) return candidate;
-    }
-    return (100000 + _random.nextInt(900000)).toString();
+  Future<void> deletePaymentMethod(String id) async {
+    final target = state.paymentMethodById(id);
+    if (target == null || target.isSystem) return;
+    await _api.deletePaymentMethod(id);
+    state = state.copyWith(
+      paymentMethods: state.paymentMethods.where((pm) => pm.id != id).toList(),
+    );
   }
 
-  void addGroup({
+  // ---------------------------------------------------------------------------
+  // Travel / Special-Situation Groups
+  // ---------------------------------------------------------------------------
+
+  Future<void> addGroup({
     required String name,
     required String description,
     required GroupMode mode,
     required String currency,
     required double budgetAmount,
-  }) {
+  }) async {
     final now = _nextTimestamp();
-    final newGroup = TravelGroup(
-      id: 'grp_${DateTime.now().microsecondsSinceEpoch}',
-      name: name.trim(),
-      description: description.trim(),
-      mode: mode,
-      inviteCode: mode == GroupMode.shared ? _generateSixDigitCode() : null,
+    final dto = await _api.createGroup(
+      name: name,
+      description: description,
+      mode: mode == GroupMode.shared ? 'SHARED' : 'PERSONAL',
       currency: currency,
       budgetAmount: budgetAmount,
       startDate: now,
       endDate: now.add(const Duration(days: 7)),
-      updatedAt: now,
-      lastTouchedAt: now,
+    );
+
+    // Shift existing manual sort orders down so the new group appears first cleanly.
+    final shiftedExisting = <TravelGroup>[];
+    for (final g in state.groups) {
+      final shifted = g.copyWith(sortOrder: g.sortOrder + 1);
+      _groupUiMeta[g.id] = _GroupUiMeta(
+        sortOrder: shifted.sortOrder,
+        isVisible: shifted.isVisible,
+        lastTouchedAt: shifted.lastTouchedAt,
+      );
+      shiftedExisting.add(shifted);
+    }
+
+    _groupUiMeta[dto.id] = _GroupUiMeta(
       sortOrder: 0,
       isVisible: true,
-      members: mode == GroupMode.shared
-          ? [GroupMemberSplit(name: '${state.userName} (You)', paid: 0, share: 0)]
-          : const [],
+      lastTouchedAt: now,
     );
-    // Shift existing manual sort orders down so the new group appears first cleanly.
-    final shiftedExisting = [
-      for (final g in state.groups) g.copyWith(sortOrder: g.sortOrder + 1),
-    ];
-    state = state.copyWith(groups: [newGroup, ...shiftedExisting]);
+
+    GroupSettlementDto? settlement;
+    if (dto.mode == 'SHARED') {
+      try {
+        settlement = await _api.getGroupSettlements(dto.id);
+      } catch (_) {}
+    }
+
+    final created = _mapGroupDto(
+      dto,
+      fallbackSortOrder: 0,
+      settlement: settlement,
+      currentUserId: state.userId,
+    );
+    state = state.copyWith(groups: [created, ...shiftedExisting]);
   }
 
-  void updateGroup({
+  Future<void> updateGroup({
     required String id,
     required String name,
     required String description,
     required GroupMode mode,
     required String currency,
     required double budgetAmount,
-  }) {
+  }) async {
     final existing = state.groupById(id);
     if (existing == null) return;
 
-    final now = _nextTimestamp();
-    final isNowShared = mode == GroupMode.shared;
-    final nextInviteCode = isNowShared
-        ? (existing.inviteCode ?? _generateSixDigitCode())
-        : null;
-    final nextMembers = isNowShared
-        ? (existing.members.isNotEmpty
-            ? existing.members
-            : [
-                GroupMemberSplit(
-                  name: '${state.userName} (You)',
-                  paid: 0,
-                  share: 0,
-                ),
-              ])
-        : const <GroupMemberSplit>[];
+    final dto = await _api.updateGroup(
+      id: id,
+      name: name,
+      description: description,
+      mode: mode == GroupMode.shared ? 'SHARED' : 'PERSONAL',
+      currency: currency,
+      budgetAmount: budgetAmount,
+    );
 
-    final updatedGroups = state.groups.map((g) {
-      if (g.id != id) return g;
-      return g.copyWith(
-        name: name.trim(),
-        description: description.trim(),
-        mode: mode,
-        inviteCode: nextInviteCode,
-        clearInviteCode: !isNowShared,
-        currency: currency,
-        budgetAmount: budgetAmount,
-        members: nextMembers,
-        updatedAt: now,
-      );
-    }).toList();
+    GroupSettlementDto? settlement;
+    if (dto.mode == 'SHARED') {
+      try {
+        settlement = await _api.getGroupSettlements(dto.id);
+      } catch (_) {}
+    }
 
-    // If the group currency changed, recompute groupAmount for that group's
-    // expenses while preserving locked original amounts, rates, and baseAmount.
-    final updatedExpenses = existing.currency == currency
+    final updated = _mapGroupDto(
+      dto,
+      fallbackSortOrder: existing.sortOrder,
+      settlement: settlement,
+      currentUserId: state.userId,
+    );
+
+    final updatedExpenses = existing.currency == updated.currency
         ? state.expenses
         : state.expenses.map((e) {
             if (e.scope != ExpenseScope.group || e.groupId != id) return e;
@@ -1288,32 +1452,44 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
               currency: e.currency,
               exchangeRate: e.exchangeRate,
               baseAmount: e.baseAmount,
-              groupAmount: e.amount *
-                  CurrencyFormatter.estimateRate(e.currency, currency),
+              groupAmount:
+                  e.amount * state.rateBetween(e.currency, updated.currency),
               categoryId: e.categoryId,
               paymentMethodId: e.paymentMethodId,
               groupId: e.groupId,
               date: e.date,
               note: e.note,
+              categorySnapshot: e.categorySnapshot,
+              paymentMethodSnapshot: e.paymentMethodSnapshot,
             );
           }).toList();
 
     state = state.copyWith(
-      groups: updatedGroups,
+      groups: state.groups.map((g) => g.id == id ? updated : g).toList(),
       expenses: updatedExpenses,
     );
   }
 
   /// Deletes a travel/event group and its scoped group expenses only.
   /// Daily Spending records and Monthly View totals remain strictly untouched.
-  void deleteGroup(String groupId) {
+  Future<void> deleteGroup(String groupId) async {
+    await _api.deleteGroup(groupId);
+    _groupUiMeta.remove(groupId);
+
     final remaining = state.groupsInCustomOrder
         .where((g) => g.id != groupId)
         .toList();
-    final reindexed = <TravelGroup>[
-      for (var i = 0; i < remaining.length; i++)
-        remaining[i].copyWith(sortOrder: i),
-    ];
+    final reindexed = <TravelGroup>[];
+    for (var i = 0; i < remaining.length; i++) {
+      final item = remaining[i].copyWith(sortOrder: i);
+      _groupUiMeta[item.id] = _GroupUiMeta(
+        sortOrder: i,
+        isVisible: item.isVisible,
+        lastTouchedAt: item.lastTouchedAt,
+      );
+      reindexed.add(item);
+    }
+
     final remainingExpenses = state.expenses
         .where((e) => !(e.scope == ExpenseScope.group && e.groupId == groupId))
         .toList();
@@ -1323,45 +1499,91 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     );
   }
 
-  void regenerateInviteCode(String groupId) {
-    final now = _nextTimestamp();
-    final updated = state.groups.map((g) {
-      if (g.id != groupId || g.mode != GroupMode.shared) return g;
-      return g.copyWith(
-        inviteCode: _generateSixDigitCode(),
-        updatedAt: now,
-      );
-    }).toList();
-    state = state.copyWith(groups: updated);
+  Future<void> regenerateInviteCode(String groupId) async {
+    final existing = state.groupById(groupId);
+    if (existing == null || existing.mode != GroupMode.shared) return;
+
+    final dto = await _api.regenerateInviteCode(groupId);
+    final updated = existing.copyWith(
+      inviteCode: dto.inviteCode,
+      updatedAt: dto.updatedAt,
+    );
+    state = state.copyWith(
+      groups: state.groups.map((g) => g.id == groupId ? updated : g).toList(),
+    );
   }
 
-  JoinGroupResult joinGroupByInviteCode(String rawCode) {
+  Future<JoinGroupResult> joinGroupByInviteCode(String rawCode) async {
     final code = rawCode.trim();
     if (code.isEmpty) return JoinGroupResult.notFound;
 
-    if (state.groups.any((g) => g.inviteCode == code)) {
-      return JoinGroupResult.alreadyMember;
+    try {
+      final dto = await _api.joinGroup(code);
+      final now = _nextTimestamp();
+
+      final shiftedExisting = <TravelGroup>[];
+      for (final g in state.groups) {
+        final shifted = g.copyWith(sortOrder: g.sortOrder + 1);
+        _groupUiMeta[g.id] = _GroupUiMeta(
+          sortOrder: shifted.sortOrder,
+          isVisible: shifted.isVisible,
+          lastTouchedAt: shifted.lastTouchedAt,
+        );
+        shiftedExisting.add(shifted);
+      }
+
+      _groupUiMeta[dto.id] = _GroupUiMeta(
+        sortOrder: 0,
+        isVisible: true,
+        lastTouchedAt: now,
+      );
+
+      final groupExpenses = await _fetchAllExpenses(groupId: dto.id);
+      GroupSettlementDto? settlement;
+      try {
+        settlement = await _api.getGroupSettlements(dto.id);
+      } catch (_) {}
+
+      final joined = _mapGroupDto(
+        dto,
+        fallbackSortOrder: 0,
+        settlement: settlement,
+        currentUserId: state.userId,
+      );
+
+      final existingExpenseIds = state.expenses.map((e) => e.id).toSet();
+      final newExpenses = groupExpenses
+          .map(ExpenseItem.fromDto)
+          .where((e) => !existingExpenseIds.contains(e.id))
+          .toList();
+
+      state = state.copyWith(
+        groups: [joined, ...shiftedExisting],
+        expenses: [...newExpenses, ...state.expenses],
+      );
+      return JoinGroupResult.joined;
+    } on ApiException catch (e) {
+      if (e.isConflict) return JoinGroupResult.alreadyMember;
+      if (e.isNotFound) return JoinGroupResult.notFound;
+      rethrow;
     }
-
-    final now = _nextTimestamp();
-    final match = _demoJoinableGroups(now)[code];
-    if (match == null) return JoinGroupResult.notFound;
-
-    final shiftedExisting = [
-      for (final g in state.groups) g.copyWith(sortOrder: g.sortOrder + 1),
-    ];
-    state = state.copyWith(groups: [match, ...shiftedExisting]);
-    return JoinGroupResult.joined;
   }
 
-  // --- Travel Group Sort, Custom Sequence & Visibility Controls ---
+  // ---------------------------------------------------------------------------
+  // Device-Local Group Sort, Custom Sequence & Visibility Controls
+  // ---------------------------------------------------------------------------
 
-  /// Records that the user opened/interacted with a group (feeds `lastTouched` sort).
   void touchGroup(String groupId) {
     final now = _nextTimestamp();
     final updated = state.groups.map((g) {
       if (g.id != groupId) return g;
-      return g.copyWith(lastTouchedAt: now);
+      final next = g.copyWith(lastTouchedAt: now);
+      _groupUiMeta[groupId] = _GroupUiMeta(
+        sortOrder: next.sortOrder,
+        isVisible: next.isVisible,
+        lastTouchedAt: now,
+      );
+      return next;
     }).toList();
     state = state.copyWith(groups: updated);
   }
@@ -1381,16 +1603,28 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
   void setGroupVisibility(String groupId, bool isVisible) {
     final updated = state.groups.map((g) {
       if (g.id != groupId) return g;
-      return g.copyWith(isVisible: isVisible);
+      final next = g.copyWith(isVisible: isVisible);
+      _groupUiMeta[groupId] = _GroupUiMeta(
+        sortOrder: next.sortOrder,
+        isVisible: isVisible,
+        lastTouchedAt: next.lastTouchedAt,
+      );
+      return next;
     }).toList();
     state = state.copyWith(groups: updated);
   }
 
-  /// Restores visibility on all groups and resets mode/preview filters.
   void showAllGroups() {
-    final updated = [
-      for (final g in state.groups) g.copyWith(isVisible: true),
-    ];
+    final updated = <TravelGroup>[];
+    for (final g in state.groups) {
+      final next = g.copyWith(isVisible: true);
+      _groupUiMeta[g.id] = _GroupUiMeta(
+        sortOrder: next.sortOrder,
+        isVisible: true,
+        lastTouchedAt: next.lastTouchedAt,
+      );
+      updated.add(next);
+    }
     state = state.copyWith(
       groups: updated,
       groupModeFilter: GroupModeFilter.all,
@@ -1398,8 +1632,6 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     );
   }
 
-  /// Reorders groups in manual sequence and switches active sort to `customOrder`.
-  /// Expects the post-removal destination index supplied by `onReorderItem`.
   void reorderGroups(int oldIndex, int newIndex) {
     final ordered = state.groupsInCustomOrder;
     if (oldIndex < 0 || oldIndex >= ordered.length) return;
@@ -1409,17 +1641,22 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     final moved = ordered.removeAt(oldIndex);
     ordered.insert(targetIndex, moved);
 
-    final reindexed = <TravelGroup>[
-      for (var i = 0; i < ordered.length; i++)
-        ordered[i].copyWith(sortOrder: i),
-    ];
+    final reindexed = <TravelGroup>[];
+    for (var i = 0; i < ordered.length; i++) {
+      final next = ordered[i].copyWith(sortOrder: i);
+      _groupUiMeta[next.id] = _GroupUiMeta(
+        sortOrder: i,
+        isVisible: next.isVisible,
+        lastTouchedAt: next.lastTouchedAt,
+      );
+      reindexed.add(next);
+    }
     state = state.copyWith(
       groups: reindexed,
       groupSortMode: GroupSortMode.customOrder,
     );
   }
 
-  /// Accessible up/down step helper for shifting a group's custom sequence.
   void moveGroupBy(String groupId, int delta) {
     final ordered = state.groupsInCustomOrder;
     final currentIndex = ordered.indexWhere((g) => g.id == groupId);
@@ -1430,10 +1667,16 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     final moved = ordered.removeAt(currentIndex);
     ordered.insert(targetIndex, moved);
 
-    final reindexed = <TravelGroup>[
-      for (var i = 0; i < ordered.length; i++)
-        ordered[i].copyWith(sortOrder: i),
-    ];
+    final reindexed = <TravelGroup>[];
+    for (var i = 0; i < ordered.length; i++) {
+      final next = ordered[i].copyWith(sortOrder: i);
+      _groupUiMeta[next.id] = _GroupUiMeta(
+        sortOrder: i,
+        isVisible: next.isVisible,
+        lastTouchedAt: next.lastTouchedAt,
+      );
+      reindexed.add(next);
+    }
     state = state.copyWith(
       groups: reindexed,
       groupSortMode: GroupSortMode.customOrder,
