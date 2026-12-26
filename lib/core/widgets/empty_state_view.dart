@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_colors.dart';
 
-/// Clean empty-state placeholder for lists, filters, or unpopulated sections.
+/// Calm ledger empty-state teaching the next useful action.
 class EmptyStateView extends StatelessWidget {
   const EmptyStateView({
     super.key,
@@ -20,39 +21,49 @@ class EmptyStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = context.palette;
+
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 56,
-              height: 56,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(16),
+                color: palette.ledgerWell,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: palette.hairline),
               ),
-              child: Icon(icon, size: 28, color: theme.colorScheme.onSurfaceVariant),
+              child: Icon(icon, size: 24, color: palette.inkMuted),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: palette.inkMuted,
+                height: 1.4,
               ),
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 18),
-              OutlinedButton(
+              FilledButton.tonal(
                 onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  foregroundColor: theme.colorScheme.onPrimaryContainer,
+                ),
                 child: Text(actionLabel!),
               ),
             ],

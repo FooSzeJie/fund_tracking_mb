@@ -64,6 +64,22 @@ abstract final class CurrencyFormatter {
   static String formatShortDate(DateTime date, {String? locale}) =>
       DateFormat.yMMMd(locale).format(date);
 
+  static String formatDateRange(
+    DateTime start,
+    DateTime end, {
+    String? locale,
+  }) {
+    final s = DateTime(start.year, start.month, start.day);
+    final e = DateTime(end.year, end.month, end.day);
+    if (s == e) return formatShortDate(s, locale: locale);
+    if (s.year == e.year) {
+      final fmt = DateFormat.MMMd(locale);
+      return '${fmt.format(s)} – ${fmt.format(e)}';
+    }
+    final fmt = DateFormat.yMMMd(locale);
+    return '${fmt.format(s)} – ${fmt.format(e)}';
+  }
+
   static String formatDayHeader(
     DateTime date, {
     String? locale,
