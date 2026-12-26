@@ -75,7 +75,7 @@ class AppEnv {
       flavor: flavor,
       apiBaseUrl: resolvedUrl,
       enableLogging: _parseBool(enableLogging, fallback: !isProd),
-      useMockData: _parseBool(useMockData, fallback: !isProd),
+      useMockData: _parseBool(useMockData, fallback: false),
       githubOwner: githubOwner.trim().isNotEmpty
           ? githubOwner.trim()
           : _defaultGithubOwner,
