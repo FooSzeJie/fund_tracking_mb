@@ -701,7 +701,10 @@ class GroupDetailScreen extends ConsumerWidget {
                                                       CrossAxisAlignment.start,
                                                   children: [
                                                     Text(
-                                                      tx.note,
+                                                      localizedExpenseTitle(
+                                                        tx,
+                                                        l10n,
+                                                      ),
                                                       maxLines: 1,
                                                       overflow:
                                                           TextOverflow.ellipsis,

@@ -49,6 +49,7 @@ class QuickAddExpenseSheet extends ConsumerStatefulWidget {
 class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
+  final _titleController = TextEditingController();
   final _rateController = TextEditingController(text: '1.0000');
   final _noteController = TextEditingController();
 
@@ -80,7 +81,8 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
           ? existing.amount.toStringAsFixed(0)
           : existing.amount.toStringAsFixed(2);
       _rateController.text = existing.exchangeRate.toStringAsFixed(4);
-      _noteController.text = existing.note;
+      _titleController.text = existing.title;
+      _noteController.text = localizedExpenseNote(existing);
     } else {
       _scope =
           widget.presetGroupId != null ? ExpenseScope.group : ExpenseScope.daily;
@@ -108,6 +110,7 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
   @override
   void dispose() {
     _amountController.dispose();
+    _titleController.dispose();
     _rateController.dispose();
     _noteController.dispose();
     super.dispose();
@@ -261,9 +264,8 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
       final rate = _currency == state.baseCurrency
           ? 1.0
           : (double.tryParse(_rateController.text.trim()) ?? 1.0);
-      final note = _noteController.text.trim().isEmpty
-          ? l10n.commonUntitledExpense
-          : _noteController.text.trim();
+      final title = _titleController.text.trim();
+      final note = _noteController.text.trim();
 
       final notifier = ref.read(financeUiProvider.notifier);
       if (_isEditing) {
@@ -277,6 +279,7 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
           paymentMethodId: effectivePaymentMethodId,
           groupId: _scope == ExpenseScope.group ? _groupId : null,
           date: _date,
+          title: title,
           note: note,
         );
       } else {
@@ -289,6 +292,7 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
           paymentMethodId: effectivePaymentMethodId,
           groupId: _scope == ExpenseScope.group ? _groupId : null,
           date: _date,
+          title: title,
           note: note,
         );
       }
@@ -626,7 +630,23 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                   ),
                 ),
               ],
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+
+              // Dedicated Expense Name / Title input
+              TextFormField(
+                key: const ValueKey('quick_add_title_field'),
+                controller: _titleController,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                maxLength: 120,
+                decoration: InputDecoration(
+                  labelText: l10n.fieldExpenseTitleLabel,
+                  hintText: l10n.fieldExpenseTitleHint,
+                  prefixIcon: const Icon(Icons.edit_outlined),
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 12),
 
               // Compact Searchable Spending Category Option Field
               Builder(

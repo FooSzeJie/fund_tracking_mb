@@ -260,7 +260,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
       final cat = state.categoryById(e.categoryId);
       final pm = state.paymentMethodById(e.paymentMethodId);
-      return e.note.toLowerCase().contains(query) ||
+      return e.title.toLowerCase().contains(query) ||
+          e.note.toLowerCase().contains(query) ||
+          localizedExpenseTitle(e, l10n).toLowerCase().contains(query) ||
           (cat?.name ?? '').toLowerCase().contains(query) ||
           localizedCategoryName(cat, l10n).toLowerCase().contains(query) ||
           (pm?.name ?? '').toLowerCase().contains(query) ||
@@ -653,7 +655,7 @@ class _ActivityExpenseTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    expense.note,
+                    localizedExpenseTitle(expense, l10n),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(

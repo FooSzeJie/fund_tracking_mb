@@ -93,9 +93,8 @@ class TransactionDetailScreen extends ConsumerWidget {
     final isGroupScope = expense.scope == ExpenseScope.group;
     final isForeign = expense.currency != state.baseCurrency;
     final isDark = theme.brightness == Brightness.dark;
-    final titleText = expense.note.trim().isNotEmpty
-        ? expense.note.trim()
-        : l10n.commonUntitledExpense;
+    final titleText = localizedExpenseTitle(expense, l10n);
+    final noteText = localizedExpenseNote(expense);
     final dateText = CurrencyFormatter.formatShortDate(
       expense.date,
       locale: localeTag,
@@ -411,10 +410,10 @@ class TransactionDetailScreen extends ConsumerWidget {
                                 icon: Icons.notes_rounded,
                                 iconColor: palette.inkPrimary,
                                 label: l10n.txDetailNoteLabel,
-                                value: expense.note.trim().isNotEmpty
-                                    ? expense.note.trim()
+                                value: noteText.isNotEmpty
+                                    ? noteText
                                     : l10n.txDetailNoNote,
-                                mutedValue: expense.note.trim().isEmpty,
+                                mutedValue: noteText.isEmpty,
                               ),
                             ],
                           ),

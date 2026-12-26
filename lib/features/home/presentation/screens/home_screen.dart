@@ -848,7 +848,7 @@ class _DailyExpenseRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    expense.note,
+                    localizedExpenseTitle(expense, l10n),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -1018,7 +1018,7 @@ class _CategoryDrillDownSheet extends ConsumerWidget {
                               router.push('/transactions/${tx.id}');
                             },
                             title: Text(
-                              tx.note,
+                              localizedExpenseTitle(tx, l10n),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
