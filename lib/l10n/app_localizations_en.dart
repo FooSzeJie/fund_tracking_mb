@@ -271,7 +271,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txTitle => 'Daily Activity';
 
   @override
-  String get txSearchHint => 'Search notes, categories, payment methods...';
+  String get txSearchHint =>
+      'Search name, notes, categories, payment methods...';
 
   @override
   String get txFilterAll => 'All';
@@ -371,10 +372,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get fieldExpenseTitleLabel => 'Expense Name';
+
+  @override
+  String get fieldExpenseTitleHint => 'e.g., Chicken rice, Grab ride, TNB bill';
+
+  @override
   String get fieldNoteLabel => 'Note (optional)';
 
   @override
-  String get fieldNoteHint => 'e.g., Chicken rice & iced tea';
+  String get fieldNoteHint => 'e.g., Extra details or receipt note';
 
   @override
   String get btnSaveExpense => 'Save Expense';

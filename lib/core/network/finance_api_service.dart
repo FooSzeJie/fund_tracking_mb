@@ -175,6 +175,7 @@ class ExpenseDto {
     this.groupCurrency,
     this.groupAmount,
     required this.expenseDate,
+    this.title = '',
     required this.note,
   });
 
@@ -198,6 +199,7 @@ class ExpenseDto {
   final String? groupCurrency;
   final double? groupAmount;
   final DateTime expenseDate;
+  final String title;
   final String note;
 
   factory ExpenseDto.fromJson(Map<String, dynamic> json) {
@@ -227,6 +229,7 @@ class ExpenseDto {
       groupCurrency: (json['groupCurrency'] as String?)?.toUpperCase(),
       groupAmount: (json['groupAmount'] as num?)?.toDouble(),
       expenseDate: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
+      title: (json['title'] as String? ?? '').trim(),
       note: (json['note'] as String?) ?? '',
     );
   }
@@ -537,6 +540,7 @@ abstract class FinanceApiClient {
     required String currency,
     double? exchangeRate,
     required DateTime expenseDate,
+    String title = '',
     required String note,
   });
 
@@ -550,6 +554,7 @@ abstract class FinanceApiClient {
     required String currency,
     double? exchangeRate,
     required DateTime expenseDate,
+    String title = '',
     required String note,
   });
 
@@ -871,9 +876,11 @@ class DioFinanceApiClient implements FinanceApiClient {
     required String currency,
     double? exchangeRate,
     required DateTime expenseDate,
+    String title = '',
     required String note,
   }) =>
       _guard(() async {
+        final trimmedTitle = title.trim();
         final trimmedNote = note.trim();
         final res = await _dio.post<Map<String, dynamic>>(
           '/expenses',
@@ -886,6 +893,7 @@ class DioFinanceApiClient implements FinanceApiClient {
             'currency': currency.trim().toUpperCase(),
             if (exchangeRate != null) 'exchangeRate': _roundRate(exchangeRate),
             'expenseDate': _formatDate(expenseDate),
+            if (trimmedTitle.isNotEmpty) 'title': trimmedTitle,
             if (trimmedNote.isNotEmpty) 'note': trimmedNote,
           },
         );
@@ -903,9 +911,11 @@ class DioFinanceApiClient implements FinanceApiClient {
     required String currency,
     double? exchangeRate,
     required DateTime expenseDate,
+    String title = '',
     required String note,
   }) =>
       _guard(() async {
+        final trimmedTitle = title.trim();
         final trimmedNote = note.trim();
         final res = await _dio.put<Map<String, dynamic>>(
           '/expenses/$id',
@@ -918,7 +928,8 @@ class DioFinanceApiClient implements FinanceApiClient {
             'currency': currency.trim().toUpperCase(),
             if (exchangeRate != null) 'exchangeRate': _roundRate(exchangeRate),
             'expenseDate': _formatDate(expenseDate),
-            if (trimmedNote.isNotEmpty) 'note': trimmedNote,
+            'title': trimmedTitle.isNotEmpty ? trimmedTitle : null,
+            'note': trimmedNote.isNotEmpty ? trimmedNote : null,
           },
         );
         return ExpenseDto.fromJson(res.data!);

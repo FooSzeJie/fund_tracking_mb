@@ -267,7 +267,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txTitle => '日常明细';
 
   @override
-  String get txSearchHint => '搜索备注、分类、支付方式...';
+  String get txSearchHint => '搜索名称、备注、分类、支付方式...';
 
   @override
   String get txFilterAll => '全部';
@@ -364,10 +364,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get fieldExpenseTitleLabel => '支出名称';
+
+  @override
+  String get fieldExpenseTitleHint => '例如：鸡饭、打车、电费';
+
+  @override
   String get fieldNoteLabel => '备注（可选）';
 
   @override
-  String get fieldNoteHint => '例如：鸡饭与冰茶';
+  String get fieldNoteHint => '例如：补充说明或单据备注';
 
   @override
   String get btnSaveExpense => '保存支出';

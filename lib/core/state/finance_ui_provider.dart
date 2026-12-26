@@ -220,6 +220,7 @@ class ExpenseItem {
     required this.paymentMethodId,
     this.groupId,
     required this.date,
+    this.title = '',
     required this.note,
     this.categorySnapshot,
     this.paymentMethodSnapshot,
@@ -236,6 +237,7 @@ class ExpenseItem {
   final String paymentMethodId;
   final String? groupId;
   final DateTime date;
+  final String title;
   final String note;
   final CategoryItem? categorySnapshot;
   final PaymentMethodItem? paymentMethodSnapshot;
@@ -253,6 +255,7 @@ class ExpenseItem {
       paymentMethodId: dto.paymentMethodId,
       groupId: dto.groupId,
       date: dto.expenseDate,
+      title: dto.title,
       note: dto.note,
       categorySnapshot: dto.categoryName.isNotEmpty
           ? CategoryItem(
@@ -1157,6 +1160,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     required String paymentMethodId,
     String? groupId,
     required DateTime date,
+    String title = '',
     required String note,
   }) async {
     final dto = await _api.createExpense(
@@ -1168,6 +1172,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       currency: currency,
       exchangeRate: currency == state.baseCurrency ? null : exchangeRate,
       expenseDate: date,
+      title: title,
       note: note,
     );
 
@@ -1197,6 +1202,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     required String paymentMethodId,
     String? groupId,
     required DateTime date,
+    String title = '',
     required String note,
   }) async {
     final previousGroupId = state.expenseById(id)?.groupId;
@@ -1211,6 +1217,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       currency: currency,
       exchangeRate: currency == state.baseCurrency ? null : exchangeRate,
       expenseDate: date,
+      title: title,
       note: note,
     );
 
@@ -1458,6 +1465,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
               paymentMethodId: e.paymentMethodId,
               groupId: e.groupId,
               date: e.date,
+              title: e.title,
               note: e.note,
               categorySnapshot: e.categorySnapshot,
               paymentMethodSnapshot: e.paymentMethodSnapshot,

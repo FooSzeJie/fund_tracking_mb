@@ -145,7 +145,7 @@
   "validationNonNegativeAmount": "Enter an amount >= 0",
 
   "txTitle": "Daily Activity",
-  "txSearchHint": "Search notes, categories, payment methods...",
+  "txSearchHint": "Search name, notes, categories, payment methods...",
   "txFilterAll": "All",
   "txFilterByCategory": "Category",
   "txFilterByPaymentMethod": "Payment",
@@ -194,8 +194,10 @@
       }
     }
   },
+  "fieldExpenseTitleLabel": "Expense Name",
+  "fieldExpenseTitleHint": "e.g., Chicken rice, Grab ride, TNB bill",
   "fieldNoteLabel": "Note (optional)",
-  "fieldNoteHint": "e.g., Chicken rice & iced tea",
+  "fieldNoteHint": "e.g., Extra details or receipt note",
   "btnSaveExpense": "Save Expense",
   "btnUpdateExpense": "Update Expense",
   "snackSelectGroupFirst": "Create or join a travel/event group first.",

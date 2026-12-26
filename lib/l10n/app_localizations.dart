@@ -560,7 +560,7 @@ abstract class AppLocalizations {
   /// No description provided for @txSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search notes, categories, payment methods...'**
+  /// **'Search name, notes, categories, payment methods...'**
   String get txSearchHint;
 
   /// No description provided for @txFilterAll.
@@ -743,6 +743,18 @@ abstract class AppLocalizations {
   /// **'Date: {date}'**
   String quickAddDateLabel(String date);
 
+  /// No description provided for @fieldExpenseTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense Name'**
+  String get fieldExpenseTitleLabel;
+
+  /// No description provided for @fieldExpenseTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Chicken rice, Grab ride, TNB bill'**
+  String get fieldExpenseTitleHint;
+
   /// No description provided for @fieldNoteLabel.
   ///
   /// In en, this message translates to:
@@ -752,7 +764,7 @@ abstract class AppLocalizations {
   /// No description provided for @fieldNoteHint.
   ///
   /// In en, this message translates to:
-  /// **'e.g., Chicken rice & iced tea'**
+  /// **'e.g., Extra details or receipt note'**
   String get fieldNoteHint;
 
   /// No description provided for @btnSaveExpense.
