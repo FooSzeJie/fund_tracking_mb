@@ -5,6 +5,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'app_env.dart';
+
 /// Fallback bundled version when running outside Android/iOS (e.g. widget tests).
 /// Keep in sync with `version:` in pubspec.yaml.
 class AppVersionInfo {
@@ -264,8 +266,11 @@ abstract class AppUpdateChecker {
 }
 
 class GitHubReleaseUpdateChecker implements AppUpdateChecker {
-  GitHubReleaseUpdateChecker({Dio? dio})
-      : _dio = dio ??
+  GitHubReleaseUpdateChecker({
+    Dio? dio,
+    this.githubOwner = AppUpdateConfig.githubOwner,
+    this.githubRepo = AppUpdateConfig.githubRepo,
+  }) : _dio = dio ??
             Dio(
               BaseOptions(
                 connectTimeout: const Duration(seconds: 10),
@@ -279,6 +284,14 @@ class GitHubReleaseUpdateChecker implements AppUpdateChecker {
             );
 
   final Dio _dio;
+  final String githubOwner;
+  final String githubRepo;
+
+  String get _latestReleaseEndpoint =>
+      'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
+
+  String get _releasesPageUrl =>
+      'https://github.com/$githubOwner/$githubRepo/releases';
 
   @override
   Future<AppUpdateCheckResponse?> fetchLatestRelease({
@@ -286,7 +299,7 @@ class GitHubReleaseUpdateChecker implements AppUpdateChecker {
   }) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
-        AppUpdateConfig.latestReleaseEndpoint,
+        _latestReleaseEndpoint,
       );
       final data = response.data;
       if (data == null) return null;
@@ -296,8 +309,8 @@ class GitHubReleaseUpdateChecker implements AppUpdateChecker {
       if (normalizedVersion.isEmpty) return null;
 
       final releaseNotes = (data['body'] as String?)?.trim();
-      final releasePageUrl = (data['html_url'] as String?)?.trim() ??
-          AppUpdateConfig.releasesPageUrl;
+      final releasePageUrl =
+          (data['html_url'] as String?)?.trim() ?? _releasesPageUrl;
 
       final assets = (data['assets'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
@@ -424,9 +437,13 @@ final appUpdaterPlatformProvider = Provider<AppUpdaterPlatform>(
   (ref) => const MethodChannelAppUpdaterPlatform(),
 );
 
-final appUpdateCheckerProvider = Provider<AppUpdateChecker>(
-  (ref) => GitHubReleaseUpdateChecker(),
-);
+final appUpdateCheckerProvider = Provider<AppUpdateChecker>((ref) {
+  final env = ref.watch(appEnvProvider);
+  return GitHubReleaseUpdateChecker(
+    githubOwner: env.githubOwner,
+    githubRepo: env.githubRepo,
+  );
+});
 
 class AppUpdateNotifier extends Notifier<AppUpdateState> {
   List<String> _supportedAbis = const [];

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:personal_finance_tracking_mobile/app.dart';
+import 'package:personal_finance_tracking_mobile/core/config/app_env.dart';
 import 'package:personal_finance_tracking_mobile/core/config/app_version.dart';
+import 'package:personal_finance_tracking_mobile/core/network/api_client.dart';
 import 'package:personal_finance_tracking_mobile/core/storage/auth_session_storage.dart';
 
 class _StubAppUpdateChecker implements AppUpdateChecker {
@@ -919,5 +921,99 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('欢迎回来'), findsOneWidget);
+  });
+
+  test('AppEnv parses dev and prod flavors with distinct defaults and Dio client',
+      () {
+    final devEnv = AppEnv.parse(
+      envName: 'dev',
+      apiBaseUrl: 'http://10.0.2.2:8080/api/v1/',
+    );
+    expect(devEnv.flavor, AppFlavor.dev);
+    expect(devEnv.isDev, isTrue);
+    expect(devEnv.isProd, isFalse);
+    expect(devEnv.label, 'DEV');
+    expect(devEnv.apiBaseUrl, 'http://10.0.2.2:8080/api/v1');
+    expect(devEnv.enableLogging, isTrue);
+    expect(devEnv.useMockData, isTrue);
+
+    final prodEnv = AppEnv.parse(
+      envName: 'prod',
+      apiBaseUrl: 'https://api.example.com/api/v1/',
+    );
+    expect(prodEnv.flavor, AppFlavor.prod);
+    expect(prodEnv.isProd, isTrue);
+    expect(prodEnv.isDev, isFalse);
+    expect(prodEnv.label, 'PROD');
+    expect(prodEnv.apiBaseUrl, 'https://api.example.com/api/v1');
+    expect(prodEnv.enableLogging, isFalse);
+    expect(prodEnv.useMockData, isFalse);
+
+    final devContainer = ProviderContainer(
+      overrides: [appEnvProvider.overrideWithValue(devEnv)],
+    );
+    addTearDown(devContainer.dispose);
+    final devDio = devContainer.read(apiDioProvider);
+    expect(devDio.options.baseUrl, 'http://10.0.2.2:8080/api/v1');
+    expect(devDio.interceptors.any((i) => i is LogInterceptor), isTrue);
+
+    final prodContainer = ProviderContainer(
+      overrides: [appEnvProvider.overrideWithValue(prodEnv)],
+    );
+    addTearDown(prodContainer.dispose);
+    final prodDio = prodContainer.read(apiDioProvider);
+    expect(prodDio.options.baseUrl, 'https://api.example.com/api/v1');
+    expect(prodDio.interceptors.any((i) => i is LogInterceptor), isFalse);
+  });
+
+  testWidgets('Profile shows DEV badge only in dev flavor and hides it in prod',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    // Dev flavor shows quiet DEV indicator on App section header
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          appEnvProvider.overrideWithValue(AppEnv.parse(envName: 'dev')),
+        ],
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('check_for_updates_tile')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('DEV'), findsOneWidget);
+
+    // Prod flavor hides DEV indicator completely
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          appEnvProvider.overrideWithValue(AppEnv.parse(envName: 'prod')),
+        ],
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('check_for_updates_tile')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('DEV'), findsNothing);
   });
 }

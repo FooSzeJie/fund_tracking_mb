@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/config/app_env.dart';
 import '../../../../core/config/app_version.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/state/finance_ui_provider.dart';
@@ -186,6 +187,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(financeUiProvider);
+    final env = ref.watch(appEnvProvider);
     final updateState = ref.watch(appUpdateProvider);
     final notifier = ref.read(financeUiProvider.notifier);
     final theme = Theme.of(context);
@@ -520,7 +522,10 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(height: 22),
 
               // App & Version Update Check Section
-              SectionHeader(title: l10n.settingsAppSection),
+              SectionHeader(
+                title: l10n.settingsAppSection,
+                trailingHint: env.isDev ? env.label : null,
+              ),
               const SizedBox(height: 10),
               Card(
                 child: _AppUpdateTile(
