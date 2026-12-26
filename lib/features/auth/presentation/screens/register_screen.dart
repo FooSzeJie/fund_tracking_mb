@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -19,7 +20,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _revenueController = TextEditingController(text: '5800');
+  final _revenueController = TextEditingController(text: '0');
   String _baseCurrency = 'MYR';
   bool _obscurePassword = true;
   bool _submitting = false;
@@ -36,19 +37,34 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate() || _submitting) return;
     setState(() => _submitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 220));
-    if (!mounted) return;
-    final notifier = ref.read(financeUiProvider.notifier);
-    notifier.setBaseCurrency(_baseCurrency);
-    final parsedRev = double.tryParse(_revenueController.text.trim()) ?? 0;
-    notifier.setDefaultMonthlyRevenue(parsedRev);
-    await notifier.signIn(
-      name: _nameController.text.trim(),
-      email: _emailController.text.trim(),
-    );
-    if (!mounted) return;
-    setState(() => _submitting = false);
-    context.go('/home');
+    try {
+      final parsedRev = double.tryParse(_revenueController.text.trim()) ?? 0;
+      await ref.read(financeUiProvider.notifier).register(
+            displayName: _nameController.text.trim(),
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+            baseCurrency: _baseCurrency,
+            defaultMonthlyRevenue: parsedRev,
+          );
+      if (!mounted) return;
+      context.go('/home');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Registration failed. Please try again.'),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
