@@ -100,6 +100,7 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
 
   late GroupMode _mode;
   late String _currency;
+  late bool _hasBudget;
   bool _submitting = false;
 
   bool get _isEditing => widget.existing != null;
@@ -111,14 +112,19 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
     if (existing != null) {
       _nameController.text = existing.name;
       _descController.text = existing.description;
-      _budgetController.text = existing.currency == 'JPY'
-          ? existing.budgetAmount.toStringAsFixed(0)
-          : existing.budgetAmount.toStringAsFixed(2);
+      _hasBudget = existing.budgetAmount > 0;
+      if (_hasBudget) {
+        _budgetController.text =
+            CurrencyFormatter.isZeroDecimal(existing.currency)
+                ? existing.budgetAmount.toStringAsFixed(0)
+                : existing.budgetAmount.toStringAsFixed(2);
+      }
       _mode = existing.mode;
       _currency = existing.currency;
     } else {
       _mode = GroupMode.personal;
       _currency = ref.read(financeUiProvider).baseCurrency;
+      _hasBudget = true;
     }
   }
 
@@ -135,7 +141,9 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
     final notifier = ref.read(financeUiProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    final budget = double.parse(_budgetController.text.trim());
+    final rawBudget = _budgetController.text.trim();
+    final budget =
+        (!_hasBudget || rawBudget.isEmpty) ? 0.0 : double.parse(rawBudget);
 
     setState(() => _submitting = true);
     try {
@@ -264,31 +272,75 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
                 ),
               ),
               const SizedBox(height: 12),
+              Material(
+                color: palette.ledgerWell,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: palette.hairline),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: SwitchListTile(
+                  key: const ValueKey('group_set_budget_switch'),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 2,
+                  ),
+                  value: _hasBudget,
+                  onChanged: _submitting
+                      ? null
+                      : (enabled) {
+                          setState(() {
+                            _hasBudget = enabled;
+                            if (!enabled) {
+                              _budgetController.clear();
+                            }
+                          });
+                        },
+                  title: Text(
+                    l10n.groupsSetBudgetTitle,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    _hasBudget
+                        ? l10n.groupsSetBudgetOnSubtitle
+                        : l10n.groupsSetBudgetOffSubtitle,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextFormField(
-                      controller: _budgetController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: l10n.fieldStartingBudget,
-                        hintText: '5000',
+                  if (_hasBudget) ...[
+                    Expanded(
+                      flex: 3,
+                      child: TextFormField(
+                        controller: _budgetController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: l10n.fieldStartingBudget,
+                          hintText: l10n.groupsBudgetHintOptional,
+                        ),
+                        validator: (v) {
+                          final raw = (v ?? '').trim();
+                          if (raw.isEmpty) return null;
+                          final parsed = double.tryParse(raw);
+                          if (parsed == null || parsed < 0) {
+                            return l10n.validationNonNegativeAmount;
+                          }
+                          return null;
+                        },
                       ),
-                      validator: (v) {
-                        final parsed = double.tryParse((v ?? '').trim());
-                        if (parsed == null || parsed <= 0) {
-                          return l10n.validationBudgetPositive;
-                        }
-                        return null;
-                      },
                     ),
-                  ),
-                  const SizedBox(width: 10),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
-                    flex: 2,
+                    flex: _hasBudget ? 2 : 1,
                     child: DropdownButtonFormField<String>(
                       isExpanded: true,
                       initialValue: _currency,

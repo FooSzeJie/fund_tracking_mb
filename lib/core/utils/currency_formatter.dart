@@ -31,6 +31,9 @@ abstract final class CurrencyFormatter {
     'IDR',
   };
 
+  static bool isZeroDecimal(String currency) =>
+      _zeroDecimalCurrencies.contains(currency.trim().toUpperCase());
+
   static const List<String> supportedCurrencies = [
     'MYR',
     'USD',

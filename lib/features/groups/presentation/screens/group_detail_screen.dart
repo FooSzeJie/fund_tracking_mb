@@ -44,8 +44,9 @@ class GroupDetailScreen extends ConsumerWidget {
     }
 
     final spent = state.spentForGroup(group);
+    final hasBudget = group.budgetAmount > 0;
     final remaining = group.budgetAmount - spent;
-    final isOver = remaining < 0;
+    final isOver = hasBudget && remaining < 0;
     final homeSpent = state.spentForGroupInHomeCurrency(group);
     final isForeign = group.currency != state.baseCurrency;
     final groupExpenses = state.expensesForGroup(group.id);
@@ -243,9 +244,13 @@ class GroupDetailScreen extends ConsumerWidget {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              isOver
-                                                  ? l10n.groupDetailOverBudgetBy
-                                                  : l10n.groupsRemainingMoney,
+                                              !hasBudget
+                                                  ? l10n.groupDetailTotalSpent
+                                                  : (isOver
+                                                      ? l10n
+                                                          .groupDetailOverBudgetBy
+                                                      : l10n
+                                                          .groupsRemainingMoney),
                                               style: theme.textTheme.labelMedium
                                                   ?.copyWith(
                                                 color: isOver
@@ -256,7 +261,8 @@ class GroupDetailScreen extends ConsumerWidget {
                                             ),
                                             const SizedBox(height: 4),
                                             AmountText(
-                                              amount: remaining,
+                                              amount:
+                                                  hasBudget ? remaining : spent,
                                               currency: group.currency,
                                               tone: AmountTone.onHeader,
                                               color: isOver
@@ -269,7 +275,31 @@ class GroupDetailScreen extends ConsumerWidget {
                                           ],
                                         ),
                                       ),
-                                      if (isOver)
+                                      if (!hasBudget)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: palette.headerWell,
+                                            borderRadius:
+                                                BorderRadius.circular(99),
+                                            border: Border.all(
+                                              color: palette.headerWellBorder,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            l10n.groupsNoBudgetBadge,
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                              color:
+                                                  palette.headerOnSurfaceMuted,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        )
+                                      else if (isOver)
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 10,
@@ -292,42 +322,46 @@ class GroupDetailScreen extends ConsumerWidget {
                                         ),
                                     ],
                                   ),
-                                  const SizedBox(height: 14),
-                                  BudgetProgressBar(
-                                    spent: spent,
-                                    budget: group.budgetAmount,
-                                    height: 8,
-                                    onDarkHeader: isDark,
-                                    trackColor: isDark
-                                        ? null
-                                        : const Color(0xFFCFD9E6),
-                                  ),
-                                  const SizedBox(height: 16),
+                                  if (hasBudget) ...[
+                                    const SizedBox(height: 14),
+                                    BudgetProgressBar(
+                                      spent: spent,
+                                      budget: group.budgetAmount,
+                                      height: 8,
+                                      onDarkHeader: isDark,
+                                      trackColor: isDark
+                                          ? null
+                                          : const Color(0xFFCFD9E6),
+                                    ),
+                                    const SizedBox(height: 16),
 
-                                  // Starting Budget & Total Spent pair
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _HeaderStatWell(
-                                          label: l10n.groupDetailStartingMoney,
-                                          value: CurrencyFormatter.format(
-                                            group.budgetAmount,
-                                            group.currency,
+                                    // Starting Budget & Total Spent pair
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: _HeaderStatWell(
+                                            label:
+                                                l10n.groupDetailStartingMoney,
+                                            value: CurrencyFormatter.format(
+                                              group.budgetAmount,
+                                              group.currency,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: _HeaderStatWell(
-                                          label: l10n.groupDetailTotalSpent,
-                                          value: CurrencyFormatter.format(
-                                            spent,
-                                            group.currency,
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: _HeaderStatWell(
+                                            label: l10n.groupDetailTotalSpent,
+                                            value: CurrencyFormatter.format(
+                                              spent,
+                                              group.currency,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
+                                      ],
+                                    ),
+                                  ] else
+                                    const SizedBox(height: 6),
                                   if (isForeign) ...[
                                     const SizedBox(height: 8),
                                     Container(

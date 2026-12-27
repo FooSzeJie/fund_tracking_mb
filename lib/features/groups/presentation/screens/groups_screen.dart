@@ -411,9 +411,10 @@ class _TravelGroupCard extends ConsumerWidget {
     final l10n = context.l10n;
 
     final spent = state.spentForGroup(group);
+    final hasBudget = group.budgetAmount > 0;
     final remaining = group.budgetAmount - spent;
-    final isOver = remaining < 0;
-    final pct = group.budgetAmount <= 0
+    final isOver = hasBudget && remaining < 0;
+    final pct = !hasBudget
         ? 0
         : ((spent / group.budgetAmount) * 100).round();
     final homeSpent = state.spentForGroupInHomeCurrency(group);
@@ -604,73 +605,133 @@ class _TravelGroupCard extends ConsumerWidget {
                 ),
               const SizedBox(height: 16),
 
-              // Hero Remaining Money + % Used / Budget Ratio (wraps cleanly at large text scales)
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isOver
-                              ? l10n.groupsOverBudgetTitle
-                              : l10n.groupsRemainingMoney,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: isOver ? palette.expense : palette.inkMuted,
+              // Hero Remaining Money (budgeted) or Total Spent (open-spending / no budget)
+              if (hasBudget) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isOver
+                                ? l10n.groupsOverBudgetTitle
+                                : l10n.groupsRemainingMoney,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color:
+                                  isOver ? palette.expense : palette.inkMuted,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        AmountText(
-                          amount: remaining,
-                          currency: group.currency,
-                          tone: isOver
-                              ? AmountTone.expense
-                              : AmountTone.neutral,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4,
+                          const SizedBox(height: 2),
+                          AmountText(
+                            amount: remaining,
+                            currency: group.currency,
+                            tone: isOver
+                                ? AmountTone.expense
+                                : AmountTone.neutral,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    Column(
-                      crossAxisAlignment:
-                          MediaQuery.textScalerOf(context).scale(1.0) > 1.25
-                              ? CrossAxisAlignment.start
-                              : CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          l10n.groupsPercentUsed(pct),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: isOver ? palette.expense : palette.inkPrimary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment:
+                            MediaQuery.textScalerOf(context).scale(1.0) > 1.25
+                                ? CrossAxisAlignment.start
+                                : CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            l10n.groupsPercentUsed(pct),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: isOver
+                                  ? palette.expense
+                                  : palette.inkPrimary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${CurrencyFormatter.format(spent, group.currency)} / ${CurrencyFormatter.format(group.budgetAmount, group.currency)}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: palette.inkMuted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                BudgetProgressBar(
+                  spent: spent,
+                  budget: group.budgetAmount,
+                  height: 8,
+                ),
+              ] else ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.groupDetailTotalSpent,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: palette.inkMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          AmountText(
+                            amount: spent,
+                            currency: group.currency,
+                            tone: AmountTone.neutral,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${CurrencyFormatter.format(spent, group.currency)} / ${CurrencyFormatter.format(group.budgetAmount, group.currency)}',
+                        decoration: BoxDecoration(
+                          color: palette.ledgerWell,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: palette.hairline),
+                        ),
+                        child: Text(
+                          l10n.groupsNoBudgetBadge,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: palette.inkMuted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              BudgetProgressBar(
-                spent: spent,
-                budget: group.budgetAmount,
-                height: 8,
-              ),
+              ],
 
               // Home-Currency Equivalent & Invite Code Footer
               if (isForeign || group.inviteCode != null) ...[
