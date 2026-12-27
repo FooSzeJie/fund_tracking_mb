@@ -8,7 +8,12 @@ import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({
+    super.key,
+    this.initialEmail = '',
+  });
+
+  final String initialEmail;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -20,6 +25,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final trimmed = widget.initialEmail.trim();
+    if (trimmed.isNotEmpty) {
+      _emailController.text = trimmed;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant LoginScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final trimmed = widget.initialEmail.trim();
+    if (trimmed.isNotEmpty &&
+        trimmed != oldWidget.initialEmail.trim() &&
+        _emailController.text.trim().isEmpty) {
+      _emailController.text = trimmed;
+    }
+  }
 
   @override
   void dispose() {
@@ -197,7 +222,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   return null;
                                 },
                               ),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 4),
+                              Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: TextButton(
+                                  onPressed: _submitting
+                                      ? null
+                                      : () {
+                                          final typedEmail =
+                                              _emailController.text.trim();
+                                          if (typedEmail.isNotEmpty) {
+                                            context.go(
+                                              Uri(
+                                                path: '/forgot-password',
+                                                queryParameters: {
+                                                  'email': typedEmail,
+                                                },
+                                              ).toString(),
+                                            );
+                                          } else {
+                                            context.go('/forgot-password');
+                                          }
+                                        },
+                                  child: Text(l10n.btnForgotPassword),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
                               FilledButton(
                                 onPressed: _submitting ? null : _handleLogin,
                                 child: _submitting
