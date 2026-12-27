@@ -10,6 +10,7 @@ import 'package:personal_finance_tracking_mobile/core/config/app_version.dart';
 import 'package:personal_finance_tracking_mobile/core/network/api_client.dart';
 import 'package:personal_finance_tracking_mobile/core/network/finance_api_service.dart';
 import 'package:personal_finance_tracking_mobile/core/storage/auth_session_storage.dart';
+import 'package:personal_finance_tracking_mobile/core/utils/currency_formatter.dart';
 
 import 'helpers/fake_finance_api_client.dart';
 
@@ -1192,5 +1193,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('DEV'), findsNothing);
+  });
+
+  test('CurrencyFormatter dynamically merges new backend currencies and formats symbols',
+      () {
+    final merged = CurrencyFormatter.mergeCurrencies(
+      ['MYR', 'USD', 'SGD', 'AUD', 'KRW', 'TWD'],
+    );
+    expect(merged, ['MYR', 'USD', 'SGD', 'AUD', 'KRW', 'TWD']);
+    expect(CurrencyFormatter.format(50.0, 'AUD'), 'A\$50.00');
+    expect(CurrencyFormatter.format(12000.0, 'KRW'), '₩12,000');
   });
 }
