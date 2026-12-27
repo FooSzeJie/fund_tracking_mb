@@ -113,9 +113,10 @@ final apiDioProvider = Provider<Dio>((ref) {
     baseUrl: env.apiBaseUrl,
     connectTimeout: const Duration(seconds: 15),
     receiveTimeout: const Duration(seconds: 20),
-    headers: const {
+    headers: {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
+      if (env.apiKey.isNotEmpty) 'X-API-Key': env.apiKey,
     },
   );
 
@@ -222,6 +223,8 @@ final apiDioProvider = Provider<Dio>((ref) {
   if (env.enableLogging) {
     dio.interceptors.add(
       LogInterceptor(
+        requestHeader: false,
+        responseHeader: false,
         requestBody: true,
         responseBody: true,
         logPrint: (obj) => debugPrint(obj.toString()),

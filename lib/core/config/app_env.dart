@@ -13,6 +13,7 @@ class AppEnv {
   const AppEnv({
     required this.flavor,
     required this.apiBaseUrl,
+    required this.apiKey,
     required this.enableLogging,
     required this.useMockData,
     required this.githubOwner,
@@ -21,6 +22,7 @@ class AppEnv {
 
   static const String _defaultDevApiUrl = 'http://10.0.2.2:8080/api/v1';
   static const String _defaultProdApiUrl = 'https://api.your-domain.com/api/v1';
+  static const String _defaultDevMobileApiKey = 'pft_mb_dev_local_2026_key';
   static const String _defaultGithubOwner = 'FooSzeJie';
   static const String _defaultGithubRepo = 'fund_tracking_mb';
 
@@ -28,6 +30,7 @@ class AppEnv {
   factory AppEnv.fromEnvironment() {
     const rawEnv = String.fromEnvironment('APP_ENV', defaultValue: 'dev');
     const rawApiUrl = String.fromEnvironment('API_BASE_URL', defaultValue: '');
+    const rawApiKey = String.fromEnvironment('API_KEY_MOBILE', defaultValue: '');
     const rawLogging =
         String.fromEnvironment('ENABLE_LOGGING', defaultValue: '');
     const rawMock = String.fromEnvironment('USE_MOCK_DATA', defaultValue: '');
@@ -43,6 +46,7 @@ class AppEnv {
     return AppEnv.parse(
       envName: rawEnv,
       apiBaseUrl: rawApiUrl,
+      apiKey: rawApiKey,
       enableLogging: rawLogging,
       useMockData: rawMock,
       githubOwner: rawOwner,
@@ -54,6 +58,7 @@ class AppEnv {
   factory AppEnv.parse({
     String envName = 'dev',
     String apiBaseUrl = '',
+    String apiKey = '',
     String enableLogging = '',
     String useMockData = '',
     String githubOwner = _defaultGithubOwner,
@@ -70,10 +75,14 @@ class AppEnv {
           ? apiBaseUrl.trim()
           : (isProd ? _defaultProdApiUrl : _defaultDevApiUrl),
     );
+    final resolvedApiKey = apiKey.trim().isNotEmpty
+        ? apiKey.trim()
+        : (isProd ? '' : _defaultDevMobileApiKey);
 
     return AppEnv(
       flavor: flavor,
       apiBaseUrl: resolvedUrl,
+      apiKey: resolvedApiKey,
       enableLogging: _parseBool(enableLogging, fallback: !isProd),
       useMockData: _parseBool(useMockData, fallback: false),
       githubOwner: githubOwner.trim().isNotEmpty
@@ -87,6 +96,7 @@ class AppEnv {
 
   final AppFlavor flavor;
   final String apiBaseUrl;
+  final String apiKey;
   final bool enableLogging;
   final bool useMockData;
   final String githubOwner;
