@@ -55,6 +55,7 @@ class _CurrencyConverterSheetState
     _to = widget.initialTo == widget.initialFrom
         ? (widget.initialFrom == 'MYR' ? 'SGD' : 'MYR')
         : widget.initialTo;
+    unawaited(ref.read(financeUiProvider.notifier).refreshExchangeRates());
     _syncRate();
   }
 
@@ -107,6 +108,10 @@ class _CurrencyConverterSheetState
     final amount = double.tryParse(_amountController.text.trim()) ?? 0;
     final rate = double.tryParse(_rateController.text.trim()) ?? 1.0;
     final converted = amount * rate;
+    final availableCurrencies = CurrencyFormatter.mergeCurrencies(
+      ref.watch(financeUiProvider).availableCurrencies,
+      ensureIncluded: [_from, _to],
+    );
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 24),
@@ -161,7 +166,7 @@ class _CurrencyConverterSheetState
                     isExpanded: true,
                     initialValue: _from,
                     decoration: InputDecoration(labelText: l10n.converterFrom),
-                    items: CurrencyFormatter.supportedCurrencies
+                    items: availableCurrencies
                         .map(
                           (c) => DropdownMenuItem(
                             value: c,
@@ -195,7 +200,7 @@ class _CurrencyConverterSheetState
                     isExpanded: true,
                     initialValue: _to,
                     decoration: InputDecoration(labelText: l10n.converterTo),
-                    items: CurrencyFormatter.supportedCurrencies
+                    items: availableCurrencies
                         .map(
                           (c) => DropdownMenuItem(
                             value: c,

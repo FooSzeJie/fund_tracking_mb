@@ -410,7 +410,7 @@ class SettingsScreen extends ConsumerWidget {
                             child: DropdownButton<String>(
                               value: state.baseCurrency,
                               underline: const SizedBox.shrink(),
-                              items: CurrencyFormatter.supportedCurrencies
+                              items: state.availableCurrencies
                                   .map(
                                     (code) => DropdownMenuItem(
                                       value: code,

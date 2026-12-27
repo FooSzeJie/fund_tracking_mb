@@ -295,7 +295,10 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
                       decoration: InputDecoration(
                         labelText: l10n.commonCurrency,
                       ),
-                      items: CurrencyFormatter.supportedCurrencies
+                      items: CurrencyFormatter.mergeCurrencies(
+                        ref.watch(financeUiProvider).availableCurrencies,
+                        ensureIncluded: [_currency],
+                      )
                           .map(
                             (c) => DropdownMenuItem(
                               value: c,

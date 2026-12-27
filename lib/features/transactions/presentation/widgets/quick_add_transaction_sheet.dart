@@ -535,7 +535,10 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                       decoration: InputDecoration(
                         labelText: l10n.commonCurrency,
                       ),
-                      items: CurrencyFormatter.supportedCurrencies
+                      items: CurrencyFormatter.mergeCurrencies(
+                        state.availableCurrencies,
+                        ensureIncluded: [_currency],
+                      )
                           .map(
                             (code) => DropdownMenuItem(
                               value: code,
