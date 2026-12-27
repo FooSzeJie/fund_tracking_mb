@@ -72,6 +72,35 @@ class AuthSessionDto {
   }
 }
 
+class ForgotPasswordResultDto {
+  const ForgotPasswordResultDto({
+    required this.message,
+    required this.expiresInMinutes,
+  });
+
+  final String message;
+  final int expiresInMinutes;
+
+  factory ForgotPasswordResultDto.fromJson(Map<String, dynamic> json) {
+    return ForgotPasswordResultDto(
+      message: (json['message'] as String? ?? '').trim(),
+      expiresInMinutes: (json['expiresInMinutes'] as num? ?? 15).toInt(),
+    );
+  }
+}
+
+class ResetPasswordResultDto {
+  const ResetPasswordResultDto({required this.message});
+
+  final String message;
+
+  factory ResetPasswordResultDto.fromJson(Map<String, dynamic> json) {
+    return ResetPasswordResultDto(
+      message: (json['message'] as String? ?? '').trim(),
+    );
+  }
+}
+
 class MonthlyRevenueDto {
   const MonthlyRevenueDto({
     required this.yearMonth,
@@ -472,6 +501,14 @@ abstract class FinanceApiClient {
 
   Future<void> logout({String? refreshToken});
 
+  Future<ForgotPasswordResultDto> forgotPassword({required String email});
+
+  Future<ResetPasswordResultDto> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  });
+
   Future<UserProfileDto> getMe();
 
   Future<UserProfileDto> updateMe({
@@ -686,6 +723,34 @@ class DioFinanceApiClient implements FinanceApiClient {
               ? {'refreshToken': refreshToken}
               : null,
         );
+      });
+
+  @override
+  Future<ForgotPasswordResultDto> forgotPassword({required String email}) =>
+      _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/auth/forgot-password',
+          data: {'email': email.trim()},
+        );
+        return ForgotPasswordResultDto.fromJson(res.data ?? const {});
+      });
+
+  @override
+  Future<ResetPasswordResultDto> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) =>
+      _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/auth/reset-password',
+          data: {
+            'email': email.trim(),
+            'code': code.trim(),
+            'newPassword': newPassword,
+          },
+        );
+        return ResetPasswordResultDto.fromJson(res.data ?? const {});
       });
 
   @override

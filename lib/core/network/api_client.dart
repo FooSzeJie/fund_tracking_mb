@@ -96,7 +96,9 @@ final sessionExpiredEventsProvider = Provider<StreamController<void>>((ref) {
 bool _isPublicAuthPath(String path) {
   return path.endsWith('/auth/login') ||
       path.endsWith('/auth/register') ||
-      path.endsWith('/auth/refresh');
+      path.endsWith('/auth/refresh') ||
+      path.endsWith('/auth/forgot-password') ||
+      path.endsWith('/auth/reset-password');
 }
 
 /// Shared Dio HTTP client configured from the active `AppEnv` (`dev` or `prod`).
