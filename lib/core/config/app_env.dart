@@ -21,7 +21,8 @@ class AppEnv {
   });
 
   static const String _defaultDevApiUrl = 'http://10.0.2.2:8080/api/v1';
-  static const String _defaultProdApiUrl = 'https://api.your-domain.com/api/v1';
+  static const String _defaultProdApiUrl =
+      'https://fund-tracking-be.cloud.run/api/v1';
   static const String _defaultDevMobileApiKey = 'pft_mb_dev_local_2026_key';
   static const String _defaultGithubOwner = 'FooSzeJie';
   static const String _defaultGithubRepo = 'fund_tracking_mb';
