@@ -937,6 +937,73 @@ class AppLocalizationsZh extends AppLocalizations {
   String get btnSignIn => '登录';
 
   @override
+  String get btnForgotPassword => '忘记密码？';
+
+  @override
+  String get forgotPasswordTitle => '重置密码';
+
+  @override
+  String get forgotPasswordSubtitle => '输入你的注册邮箱，我们将发送 6 位验证码。';
+
+  @override
+  String get resetPasswordTitle => '验证并设置新密码';
+
+  @override
+  String get resetPasswordSubtitle => '请输入邮箱收到的 6 位验证码，并设置新密码。';
+
+  @override
+  String get btnSendResetCode => '发送验证码';
+
+  @override
+  String forgotPasswordCodeSentBanner(String email, int minutes) {
+    return '验证码已发送至 $email，有效期 $minutes 分钟。';
+  }
+
+  @override
+  String get forgotPasswordCodeSentSnack => '如果该邮箱已注册，我们已发送 6 位验证码，请查收邮件。';
+
+  @override
+  String get btnChangeEmail => '更换邮箱';
+
+  @override
+  String get fieldVerificationCode => '6 位验证码';
+
+  @override
+  String get validationVerificationCode => '请输入 6 位数字验证码';
+
+  @override
+  String get fieldNewPassword => '新密码';
+
+  @override
+  String get fieldConfirmPassword => '确认新密码';
+
+  @override
+  String get validationPasswordsDoNotMatch => '两次输入的密码不一致';
+
+  @override
+  String get btnResetPassword => '重置密码';
+
+  @override
+  String get btnResendCode => '重新发送验证码';
+
+  @override
+  String btnResendCodeIn(int seconds) {
+    return '$seconds 秒后可重发';
+  }
+
+  @override
+  String get btnBackToSignIn => '返回登录';
+
+  @override
+  String get resetPasswordSuccessSnack => '密码已重置，请使用新密码登录。';
+
+  @override
+  String get forgotPasswordFailedFallback => '发送验证码失败，请稍后重试。';
+
+  @override
+  String get resetPasswordFailedFallback => '重置密码失败，请稍后重试。';
+
+  @override
   String get loginNewHere => '还没有账号？';
 
   @override

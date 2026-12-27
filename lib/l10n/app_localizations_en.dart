@@ -969,6 +969,80 @@ class AppLocalizationsEn extends AppLocalizations {
   String get btnSignIn => 'Sign In';
 
   @override
+  String get btnForgotPassword => 'Forgot password?';
+
+  @override
+  String get forgotPasswordTitle => 'Reset password';
+
+  @override
+  String get forgotPasswordSubtitle =>
+      'Enter your account email and we will send a 6-digit verification code.';
+
+  @override
+  String get resetPasswordTitle => 'Verify and set new password';
+
+  @override
+  String get resetPasswordSubtitle =>
+      'Enter the 6-digit code sent to your email and choose a new password.';
+
+  @override
+  String get btnSendResetCode => 'Send Verification Code';
+
+  @override
+  String forgotPasswordCodeSentBanner(String email, int minutes) {
+    return 'Verification code sent to $email. Valid for $minutes minutes.';
+  }
+
+  @override
+  String get forgotPasswordCodeSentSnack =>
+      'If an account exists for that email, a 6-digit verification code has been sent.';
+
+  @override
+  String get btnChangeEmail => 'Change email';
+
+  @override
+  String get fieldVerificationCode => '6-Digit Verification Code';
+
+  @override
+  String get validationVerificationCode =>
+      'Enter the 6-digit verification code';
+
+  @override
+  String get fieldNewPassword => 'New Password';
+
+  @override
+  String get fieldConfirmPassword => 'Confirm New Password';
+
+  @override
+  String get validationPasswordsDoNotMatch => 'Passwords do not match';
+
+  @override
+  String get btnResetPassword => 'Reset Password';
+
+  @override
+  String get btnResendCode => 'Resend code';
+
+  @override
+  String btnResendCodeIn(int seconds) {
+    return 'Resend code in ${seconds}s';
+  }
+
+  @override
+  String get btnBackToSignIn => 'Back to Sign In';
+
+  @override
+  String get resetPasswordSuccessSnack =>
+      'Password updated. Sign in with your new password.';
+
+  @override
+  String get forgotPasswordFailedFallback =>
+      'Unable to send verification code. Please try again.';
+
+  @override
+  String get resetPasswordFailedFallback =>
+      'Unable to reset password. Please try again.';
+
+  @override
   String get loginNewHere => 'New here?';
 
   @override

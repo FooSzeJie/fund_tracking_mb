@@ -1775,6 +1775,132 @@ abstract class AppLocalizations {
   /// **'Sign In'**
   String get btnSignIn;
 
+  /// No description provided for @btnForgotPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get btnForgotPassword;
+
+  /// No description provided for @forgotPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset password'**
+  String get forgotPasswordTitle;
+
+  /// No description provided for @forgotPasswordSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your account email and we will send a 6-digit verification code.'**
+  String get forgotPasswordSubtitle;
+
+  /// No description provided for @resetPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify and set new password'**
+  String get resetPasswordTitle;
+
+  /// No description provided for @resetPasswordSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code sent to your email and choose a new password.'**
+  String get resetPasswordSubtitle;
+
+  /// No description provided for @btnSendResetCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Verification Code'**
+  String get btnSendResetCode;
+
+  /// No description provided for @forgotPasswordCodeSentBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code sent to {email}. Valid for {minutes} minutes.'**
+  String forgotPasswordCodeSentBanner(String email, int minutes);
+
+  /// No description provided for @forgotPasswordCodeSentSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'If an account exists for that email, a 6-digit verification code has been sent.'**
+  String get forgotPasswordCodeSentSnack;
+
+  /// No description provided for @btnChangeEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Change email'**
+  String get btnChangeEmail;
+
+  /// No description provided for @fieldVerificationCode.
+  ///
+  /// In en, this message translates to:
+  /// **'6-Digit Verification Code'**
+  String get fieldVerificationCode;
+
+  /// No description provided for @validationVerificationCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit verification code'**
+  String get validationVerificationCode;
+
+  /// No description provided for @fieldNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get fieldNewPassword;
+
+  /// No description provided for @fieldConfirmPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm New Password'**
+  String get fieldConfirmPassword;
+
+  /// No description provided for @validationPasswordsDoNotMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get validationPasswordsDoNotMatch;
+
+  /// No description provided for @btnResetPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Password'**
+  String get btnResetPassword;
+
+  /// No description provided for @btnResendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend code'**
+  String get btnResendCode;
+
+  /// No description provided for @btnResendCodeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend code in {seconds}s'**
+  String btnResendCodeIn(int seconds);
+
+  /// No description provided for @btnBackToSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Sign In'**
+  String get btnBackToSignIn;
+
+  /// No description provided for @resetPasswordSuccessSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Password updated. Sign in with your new password.'**
+  String get resetPasswordSuccessSnack;
+
+  /// No description provided for @forgotPasswordFailedFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to send verification code. Please try again.'**
+  String get forgotPasswordFailedFallback;
+
+  /// No description provided for @resetPasswordFailedFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to reset password. Please try again.'**
+  String get resetPasswordFailedFallback;
+
   /// No description provided for @loginNewHere.
   ///
   /// In en, this message translates to:

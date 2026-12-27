@@ -564,6 +564,44 @@
   "fieldPassword": "Password",
   "validationPasswordMin": "Password must be at least 6 characters",
   "btnSignIn": "Sign In",
+  "btnForgotPassword": "Forgot password?",
+  "forgotPasswordTitle": "Reset password",
+  "forgotPasswordSubtitle": "Enter your account email and we will send a 6-digit verification code.",
+  "resetPasswordTitle": "Verify and set new password",
+  "resetPasswordSubtitle": "Enter the 6-digit code sent to your email and choose a new password.",
+  "btnSendResetCode": "Send Verification Code",
+  "forgotPasswordCodeSentBanner": "Verification code sent to {email}. Valid for {minutes} minutes.",
+  "@forgotPasswordCodeSentBanner": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "forgotPasswordCodeSentSnack": "If an account exists for that email, a 6-digit verification code has been sent.",
+  "btnChangeEmail": "Change email",
+  "fieldVerificationCode": "6-Digit Verification Code",
+  "validationVerificationCode": "Enter the 6-digit verification code",
+  "fieldNewPassword": "New Password",
+  "fieldConfirmPassword": "Confirm New Password",
+  "validationPasswordsDoNotMatch": "Passwords do not match",
+  "btnResetPassword": "Reset Password",
+  "btnResendCode": "Resend code",
+  "btnResendCodeIn": "Resend code in {seconds}s",
+  "@btnResendCodeIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "btnBackToSignIn": "Back to Sign In",
+  "resetPasswordSuccessSnack": "Password updated. Sign in with your new password.",
+  "forgotPasswordFailedFallback": "Unable to send verification code. Please try again.",
+  "resetPasswordFailedFallback": "Unable to reset password. Please try again.",
   "loginNewHere": "New here?",
   "btnCreateAccountLink": "Create account",
   "registerTitle": "Create your account",
