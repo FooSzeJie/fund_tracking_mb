@@ -10,6 +10,25 @@ abstract final class CurrencyFormatter {
     'EUR': '€',
     'GBP': '£',
     'THB': '฿',
+    'AUD': 'A\$',
+    'CNY': 'CN¥',
+    'HKD': 'HK\$',
+    'IDR': 'Rp ',
+    'KRW': '₩',
+    'TWD': 'NT\$',
+    'VND': '₫',
+    'PHP': '₱',
+    'CAD': 'C\$',
+    'NZD': 'NZ\$',
+    'CHF': 'CHF ',
+    'INR': '₹',
+  };
+
+  static const Set<String> _zeroDecimalCurrencies = {
+    'JPY',
+    'KRW',
+    'VND',
+    'IDR',
   };
 
   static const List<String> supportedCurrencies = [
@@ -22,23 +41,37 @@ abstract final class CurrencyFormatter {
     'THB',
   ];
 
-  /// Approximate sample FX rates to MYR for offline UI preview.
-  /// Real transactions lock rates from the backend API.
-  static const Map<String, double> _rateToMyr = {
-    'MYR': 1.0,
-    'USD': 4.45,
-    'SGD': 3.30,
-    'JPY': 0.0295,
-    'EUR': 4.82,
-    'GBP': 5.65,
-    'THB': 0.13,
-  };
+  /// Builds a deduplicated dropdown currency list combining live backend currencies
+  /// (including any custom currencies added in the Superadmin Dashboard) with core defaults.
+  static List<String> mergeCurrencies(
+    Iterable<String> dynamicCodes, {
+    Iterable<String> ensureIncluded = const [],
+  }) {
+    final normalizedDynamic = <String>{
+      for (final raw in dynamicCodes)
+        if (raw.trim().length == 3) raw.trim().toUpperCase(),
+      for (final raw in ensureIncluded)
+        if (raw.trim().length == 3) raw.trim().toUpperCase(),
+    };
 
-  static double estimateRate(String fromCurrency, String toCurrency) {
-    if (fromCurrency == toCurrency) return 1.0;
-    final fromToMyr = _rateToMyr[fromCurrency] ?? 1.0;
-    final toToMyr = _rateToMyr[toCurrency] ?? 1.0;
-    return fromToMyr / toToMyr;
+    if (normalizedDynamic.isEmpty) {
+      return supportedCurrencies;
+    }
+
+    final ordered = <String>[];
+    // Preserve core currency ordering when present, plus MYR always first if present
+    for (final code in supportedCurrencies) {
+      if (normalizedDynamic.contains(code)) {
+        ordered.add(code);
+      }
+    }
+    // Append newly added backend currencies alphabetically (e.g. AUD, CNY, KRW, TWD)
+    final extras = normalizedDynamic
+        .where((code) => !ordered.contains(code))
+        .toList()
+      ..sort();
+    ordered.addAll(extras);
+    return ordered;
   }
 
   static String format(
@@ -46,8 +79,9 @@ abstract final class CurrencyFormatter {
     String currency, {
     bool showSign = false,
   }) {
-    final symbol = _symbols[currency] ?? '$currency ';
-    final decimals = currency == 'JPY' ? 0 : 2;
+    final code = currency.trim().toUpperCase();
+    final symbol = _symbols[code] ?? '$code ';
+    final decimals = _zeroDecimalCurrencies.contains(code) ? 0 : 2;
     final formatter = NumberFormat.currency(
       symbol: symbol,
       decimalDigits: decimals,
@@ -63,6 +97,22 @@ abstract final class CurrencyFormatter {
 
   static String formatShortDate(DateTime date, {String? locale}) =>
       DateFormat.yMMMd(locale).format(date);
+
+  static String formatDateRange(
+    DateTime start,
+    DateTime end, {
+    String? locale,
+  }) {
+    final s = DateTime(start.year, start.month, start.day);
+    final e = DateTime(end.year, end.month, end.day);
+    if (s == e) return formatShortDate(s, locale: locale);
+    if (s.year == e.year) {
+      final fmt = DateFormat.MMMd(locale);
+      return '${fmt.format(s)} – ${fmt.format(e)}';
+    }
+    final fmt = DateFormat.yMMMd(locale);
+    return '${fmt.format(s)} – ${fmt.format(e)}';
+  }
 
   static String formatDayHeader(
     DateTime date, {

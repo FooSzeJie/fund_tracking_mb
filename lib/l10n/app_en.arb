@@ -5,30 +5,46 @@
     "description": "Application title"
   },
   "navHome": "Home",
-  "navActivity": "Activity",
   "navGroups": "Groups",
+  "navActivity": "Activity",
   "navProfile": "Profile",
-  "quickAddTooltip": "Quick Add Transaction",
+  "quickAddTooltip": "Add Expense",
 
   "commonClose": "Close",
+  "commonCancel": "Cancel",
+  "commonSave": "Save",
+  "commonEdit": "Edit",
+  "commonDelete": "Delete",
+  "commonAdd": "Add",
+  "commonReset": "Reset",
   "commonCurrency": "Currency",
   "commonAmount": "Amount",
-  "commonGeneral": "General",
   "commonCategory": "Category",
+  "commonPaymentMethod": "Payment Method",
   "commonGroup": "Group",
   "commonPersonal": "Personal",
   "commonShared": "Shared",
   "commonToday": "Today",
   "commonYesterday": "Yesterday",
-  "commonUntitledTransaction": "Untitled transaction",
+  "commonUntitledExpense": "Untitled expense",
+  "commonSystemDefault": "System Default",
+  "commonCustom": "Custom",
+  "commonCopy": "Copy",
+  "commonCopied": "Copied to clipboard",
 
-  "catFood": "Food & Dining",
+  "catFoodBeverage": "Food & Beverage",
+  "catItem": "Item",
+  "catGame": "Game",
+  "catNetworkFee": "Network Fee",
   "catTransport": "Transport",
-  "catShopping": "Shopping",
-  "catBills": "Bills & Utilities",
-  "catTravel": "Travel & Stay",
-  "catSalary": "Salary",
-  "catFreelance": "Freelance",
+  "catBills": "Bills",
+  "catOther": "Other",
+
+  "pmCash": "Cash",
+  "pmTng": "TNG",
+  "pmDebitCard": "Debit Card",
+  "pmCreditCard": "Credit Card",
+  "pmOther": "Other",
 
   "homeGreeting": "Hi, {name}",
   "@homeGreeting": {
@@ -38,30 +54,17 @@
       }
     }
   },
-  "homeSubtitle": "Personal Finance Overview",
-  "homeActiveGroupsSection": "Active Travel & Event Groups",
-  "homeAllGroups": "All groups",
-  "homeNoGroupsTitle": "No travel or event groups yet",
-  "homeNoGroupsSubtitle": "Create a group to set a budget and track live remaining money.",
-  "homeGoToGroups": "Go to Groups",
-  "homeOverBudget": "Over budget",
-  "homeRemaining": "Remaining",
-  "homeOfBudget": "of {amount}",
-  "@homeOfBudget": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "homeRecentActivity": "Recent Activity",
-  "homeSeeAll": "See all",
-  "homeNoTxTitle": "No transactions yet",
-  "homeNoTxSubtitle": "Tap + to record your first daily expense or revenue.",
-  "homeAddTransaction": "Add Transaction",
+  "homeSubtitle": "Monthly Daily Spending Review",
   "homePrevMonth": "Previous month",
   "homeNextMonth": "Next month",
-  "homeNetSavings": "Net Savings",
+  "homePrevPeriod": "Previous period",
+  "homeNextPeriod": "Next period",
+  "homePickDateTooltip": "Select date or range",
+  "periodDay": "Day",
+  "periodWeek": "Week",
+  "periodMonth": "Month",
+  "periodRange": "Range",
+  "homeTotalSaved": "Total Saved",
   "homeSavedRate": "{rate}% saved",
   "@homeSavedRate": {
     "placeholders": {
@@ -70,33 +73,115 @@
       }
     }
   },
-  "homeRevenue": "Revenue",
-  "homeSpending": "Spending",
-  "homeIncludeGroupSpending": "Include Travel / Group spending",
+  "homeMonthlyRevenue": "Monthly Revenue",
+  "homeTotalSpending": "Total Spending",
+  "homeDefaultBadge": "Default",
+  "homeCustomBadge": "Custom",
+  "homeDailyOnlyHint": "Daily spending only · Travel groups are tracked separately",
+  "homeAllocationLabel": "Revenue allocation",
+  "homeAllocationSpent": "{rate}% spent",
+  "@homeAllocationSpent": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "homeCategoryBreakdown": "Spending by Category",
+  "homeTapCategoryHint": "Tap a category for details",
+  "homeCategoryItemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@homeCategoryItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeCategoryDetailSubtitle": "{month} · {count, plural, =1{1 expense} other{{count} expenses}}",
+  "@homeCategoryDetailSubtitle": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeNoCategorySpendingTitle": "No daily spending this month",
+  "homeNoCategorySpendingSubtitle": "Tap + to record an everyday expense and see your category breakdown.",
+  "homeRecentDailyActivity": "Recent Daily Activity",
+  "homeSeeAll": "See all",
+  "homeAddExpense": "Add Expense",
 
-  "txTitle": "Transactions",
-  "txSearchHint": "Search notes, categories, groups, currency...",
+  "revenueEditMonthTitle": "Monthly Revenue ({month})",
+  "@revenueEditMonthTitle": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "revenueAmountLabel": "Revenue Amount ({currency})",
+  "@revenueAmountLabel": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "revenueNoteLabel": "Note (optional)",
+  "revenueNoteHint": "e.g., Includes year-end bonus",
+  "revenueResetToDefault": "Use Default ({amount})",
+  "@revenueResetToDefault": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "revenueUpdatedSnack": "Monthly revenue updated",
+  "revenueRevertedSnack": "Reverted to default monthly revenue",
+  "validationNonNegativeAmount": "Enter an amount >= 0",
+
+  "txTitle": "Daily Activity",
+  "txSearchHint": "Search name, notes, categories, payment methods...",
   "txFilterAll": "All",
-  "txFilterDaily": "Daily",
-  "txFilterGroup": "Travel / Group",
-  "txFilterIncome": "Income",
-  "txEmptyTitle": "No matching transactions",
+  "txFilterByCategory": "Category",
+  "txFilterByPaymentMethod": "Payment",
+  "txEmptyTitle": "No matching daily expenses",
   "txEmptySubtitle": "Try clearing your search or selecting a different filter.",
   "txResetFilters": "Reset filters",
+  "txDeletedSnack": "Expense deleted",
+  "commonAllCategories": "All Categories",
+  "commonAllPaymentMethods": "All Methods",
+  "deleteExpenseConfirmTitle": "Delete expense?",
+  "deleteExpenseConfirmBody": "This spending record will be removed.",
+  "txDetailTitle": "Expense Details",
+  "txDetailScopeLabel": "Ledger Scope",
+  "txDetailDateLabel": "Date",
+  "txDetailNoteLabel": "Note",
+  "txDetailNoNote": "No note added",
+  "txDetailLockedRateLabel": "Locked Exchange Rate",
+  "txDetailGroupAmountLabel": "Group Currency Amount",
+  "txDetailNotFoundTitle": "Expense not found",
+  "txDetailNotFoundSubtitle": "This expense record may have been deleted.",
 
-  "quickAddTitle": "New Entry",
-  "txTypeExpense": "Expense",
-  "txTypeIncome": "Income",
-  "scopeDailyUse": "Daily Use",
+  "quickAddTitle": "Add Expense",
+  "quickAddEditTitle": "Edit Expense",
+  "scopeDailyUse": "Daily Spending",
   "scopeTravelGroup": "Travel / Group",
   "fieldTravelGroup": "Travel / Event Group",
   "validationAmountPositive": "Enter an amount > 0",
   "validationFxRatePositive": "Enter a valid FX rate > 0",
-  "quickAddFxPreview": "Locked FX Rate Preview",
-  "quickAddExchangeRateTo": "Exchange Rate → {currency}",
+  "quickAddFxPreview": "Home Currency Equivalent",
+  "quickAddExchangeRateTo": "Exchange Rate (1 {from} → {to})",
   "@quickAddExchangeRateTo": {
     "placeholders": {
-      "currency": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
         "type": "String"
       }
     }
@@ -109,27 +194,63 @@
       }
     }
   },
-  "fieldNoteLabel": "Note / Description",
-  "fieldNoteHint": "e.g., Dinner at Shibuya or Monthly salary",
-  "btnSaveTransaction": "Save Transaction",
-  "snackSelectGroupFirst": "Create or select a travel/event group first.",
-  "snackTransactionSaved": "Transaction saved",
+  "fieldExpenseTitleLabel": "Expense Name",
+  "fieldExpenseTitleHint": "e.g., Chicken rice, Grab ride, TNB bill",
+  "fieldNoteLabel": "Note (optional)",
+  "fieldNoteHint": "e.g., Extra details or receipt note",
+  "btnSaveExpense": "Save Expense",
+  "btnUpdateExpense": "Update Expense",
+  "snackSelectGroupFirst": "Create or join a travel/event group first.",
+  "snackExpenseSaved": "Expense saved",
+  "snackExpenseUpdated": "Expense updated",
 
   "groupsTitle": "Travel & Event Groups",
-  "groupsNewButton": "New Group",
+  "groupsSeparateNote": "Strictly separate from Daily Spending & Monthly View",
+  "groupsNewButton": "New",
+  "groupsJoinButton": "Join",
+  "groupsConverterTooltip": "Currency Converter",
   "groupsCreateSheetTitle": "New Travel / Event Group",
+  "groupsEditSheetTitle": "Edit Travel / Event Group",
   "fieldGroupName": "Group Name",
-  "fieldGroupNameHint": "e.g., Korea Autumn Trip",
+  "fieldGroupNameHint": "e.g., Singapore Trip 2026",
   "validationGroupName": "Enter a group name",
   "fieldDescriptionOptional": "Description (optional)",
   "fieldDescriptionHint": "Flights, hotels, and dining",
-  "fieldStartingBudget": "Starting Money (Budget)",
+  "fieldStartingBudget": "Starting Budget",
   "validationBudgetPositive": "Enter budget > 0",
-  "groupsIncludeMonthlyTitle": "Include in Monthly Review",
-  "groupsIncludeMonthlySubtitle": "Count group expenses toward monthly total spending",
   "btnCreateGroup": "Create Group",
-  "groupsEmptyTitle": "No groups yet",
-  "groupsEmptySubtitle": "Key in a starting budget for a trip or event to track live remaining money.",
+  "btnUpdateGroup": "Update Group",
+  "groupsCreatedSnack": "Group created",
+  "groupsUpdatedSnack": "Group updated",
+  "groupsDeletedSnack": "Group deleted",
+  "groupsMoreOptionsTooltip": "More options for {name}",
+  "@groupsMoreOptionsTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupsHideAction": "Hide group",
+  "groupsShowAction": "Show group",
+  "deleteGroupConfirmTitle": "Delete \"{name}\"?",
+  "@deleteGroupConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteGroupConfirmBody": "This will delete the group and its {count, plural, =0{0 expenses} =1{1 expense} other{{count} expenses}}. Daily spending and Monthly View are not affected.",
+  "@deleteGroupConfirmBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupsEmptyTitle": "No travel or event groups yet",
+  "groupsEmptySubtitle": "Create a personal or shared group with a starting budget, or join with an invitation number.",
   "groupsSharedCount": "Shared · {count}",
   "@groupsSharedCount": {
     "placeholders": {
@@ -148,12 +269,93 @@
       }
     }
   },
+  "groupsHomeSpentLabel": "Actual spent: {amount}",
+  "@groupsHomeSpentLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "groupsSortLatestUpdated": "Latest Updated",
+  "groupsSortLastTouched": "Last Opened",
+  "groupsSortCustomOrder": "Custom Order",
+  "groupsManageButton": "Manage",
+  "groupsManageWithHidden": "Manage ({count} hidden)",
+  "@groupsManageWithHidden": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupsManageSheetTitle": "Sort & Visibility",
+  "groupsManageSheetSubtitle": "Choose how groups are ordered, filter by type, or hide trips you do not want to view right now.",
+  "groupsFilterTypeLabel": "Group Type",
+  "groupsShowHiddenTitle": "Show hidden groups",
+  "groupsShowHiddenSubtitle": "Preview hidden trips dimmed in the list",
+  "groupsSequenceVisibilityTitle": "Sequence & Visibility",
+  "groupsSequenceVisibilityHint": "Drag or use arrows for Custom Order · Toggle switch to show or hide",
+  "groupsHiddenBadge": "Hidden",
+  "groupsVisibleLabel": "Visible",
+  "groupsFilteredEmptyTitle": "No matching groups shown",
+  "groupsFilteredEmptySubtitle": "All groups are hidden or filtered out. Adjust visibility or show all groups to view them again.",
+  "groupsFilteredEmptyAction": "Manage Visibility",
+  "groupsShowAllAction": "Show All Groups",
+  "groupsMoveUpTooltip": "Move {name} up",
+  "@groupsMoveUpTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupsMoveDownTooltip": "Move {name} down",
+  "@groupsMoveDownTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupsVisibilityToggleLabel": "Show {name}",
+  "@groupsVisibilityToggleLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "joinGroupTitle": "Join Shared Group",
+  "joinGroupSubtitle": "Enter the 6-digit invitation number shared by the group owner.",
+  "joinGroupCodeLabel": "Invitation Number",
+  "joinGroupCodeHint": "e.g., 739204",
+  "joinGroupCodeInvalid": "Enter a valid invitation number",
+  "joinGroupAction": "Join Group",
+  "joinGroupSuccess": "Joined shared group",
+  "joinGroupAlreadyMember": "You are already a member of this group.",
+  "joinGroupNotFound": "No shared group found for that invitation number.",
+
   "groupDetailNotFoundTitle": "Group not found",
   "groupDetailNotFoundSubtitle": "This travel or event group may have been removed.",
   "groupDetailAddExpense": "Add Expense",
   "groupDetailOverBudgetBy": "Over Budget By",
-  "groupDetailStartingMoney": "Starting Money",
+  "groupDetailOverBudgetPill": "Over budget",
+  "groupDetailStartingMoney": "Starting Budget",
   "groupDetailTotalSpent": "Total Spent",
+  "groupDetailHomeCurrencySummary": "Home Currency ({currency})",
+  "@groupDetailHomeCurrencySummary": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "groupDetailInviteNumber": "Invitation Number",
+  "groupDetailInviteHint": "Share this number so others can join",
+  "groupDetailRegenerateCode": "New Code",
+  "groupDetailCodeRegenerated": "Invitation number regenerated",
   "groupDetailSplitSummary": "Shared Split Summary",
   "groupDetailMemberPaidShare": "Paid {paid} · Share {share}",
   "@groupDetailMemberPaidShare": {
@@ -177,9 +379,76 @@
     }
   },
   "groupDetailNoExpensesTitle": "No expenses in this group yet",
-  "groupDetailNoExpensesSubtitle": "Tap \"Add Expense\" to record your first cost.",
+  "groupDetailNoExpensesSubtitle": "Tap \"Add Expense\" to record your first travel cost.",
 
-  "settingsMonthlyBudgets": "Monthly Category Budgets",
+  "converterTitle": "Travel Currency Converter",
+  "converterSubtitle": "Quickly check how much foreign spending costs in your home currency.",
+  "converterFrom": "From",
+  "converterTo": "To",
+  "converterSwapTooltip": "Swap currencies",
+  "converterRateLabel": "Rate (1 {from} → {to})",
+  "@converterRateLabel": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "converterResultLabel": "Converted Amount",
+
+  "categoriesTitle": "Spending Categories",
+  "categoriesNewButton": "New",
+  "categoriesCreateTitle": "New Category",
+  "categoriesEditTitle": "Edit Category",
+  "categoriesNameLabel": "Category Name",
+  "categoriesNameHint": "e.g., Pet Supplies",
+  "categoriesNameRequired": "Enter a category name",
+  "categoriesIconLabel": "Icon",
+  "categoriesColorLabel": "Color",
+  "categoriesSystemSection": "System Defaults",
+  "categoriesCustomSection": "Your Custom Categories",
+  "categoriesCustomEmpty": "No custom categories yet. Tap + New to add your own.",
+  "categoriesSavedSnack": "Category saved",
+  "categoriesDeletedSnack": "Category deleted (existing expenses moved to Other)",
+
+  "paymentMethodsTitle": "Payment Methods",
+  "paymentMethodsSubtitle": "Selection tags only · No wallet balances or transfers",
+  "paymentMethodsNewButton": "New",
+  "paymentMethodsCreateTitle": "New Payment Method",
+  "paymentMethodsEditTitle": "Edit Payment Method",
+  "paymentMethodsNameLabel": "Method Name",
+  "paymentMethodsNameHint": "e.g., GrabPay or Maybank QR",
+  "paymentMethodsNameRequired": "Enter a payment method name",
+  "paymentMethodsSystemSection": "System Defaults",
+  "paymentMethodsCustomSection": "Your Custom Methods",
+  "paymentMethodsCustomEmpty": "No custom payment methods yet. Tap + New to add your own.",
+  "paymentMethodsSavedSnack": "Payment method saved",
+  "paymentMethodsDeletedSnack": "Payment method deleted (existing expenses moved to Other)",
+
+  "profileManagementSection": "Finance Setup",
+  "profileDefaultRevenue": "Default Monthly Revenue",
+  "profileDefaultRevenueSubtitle": "Used automatically when a month has no custom revenue",
+  "profileEditDefaultRevenueTitle": "Default Monthly Revenue",
+  "profileDefaultRevenueSaved": "Default monthly revenue updated",
+  "profileCategoriesSubtitle": "{count} categories (defaults + custom)",
+  "@profileCategoriesSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profilePaymentMethodsSubtitle": "{count} methods · Selection only",
+  "@profilePaymentMethodsSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsPreferences": "Preferences",
   "settingsBaseCurrency": "Home / Base Currency",
   "settingsLanguage": "Language",
@@ -189,6 +458,103 @@
   "themeSystem": "System",
   "themeLight": "Light",
   "themeDark": "Dark",
+  "settingsAppSection": "App",
+  "settingsCheckUpdates": "Check for Updates",
+  "settingsCurrentVersion": "Version {version} ({build})",
+  "@settingsCurrentVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "build": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsCheckingUpdates": "Checking for updates...",
+  "settingsUpToDate": "Latest version · v{version}",
+  "@settingsUpToDate": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsUpToDateSnack": "You are already on the latest version (v{version}).",
+  "@settingsUpToDateSnack": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLatestBadge": "Latest",
+  "settingsCheckAction": "Check",
+  "settingsUpdateAvailableSubtitle": "Version {version} is available",
+  "@settingsUpdateAvailableSubtitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsUpdateAction": "Update",
+  "settingsDownloadAndInstall": "Download & Install",
+  "settingsDownloadingUpdate": "Downloading v{version} · {percent}%",
+  "@settingsDownloadingUpdate": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDownloadingIndeterminate": "Downloading v{version}...",
+  "@settingsDownloadingIndeterminate": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsReadyToInstallSubtitle": "v{version} downloaded · Tap to install",
+  "@settingsReadyToInstallSubtitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsInstallAction": "Install",
+  "settingsInstallPermissionSubtitle": "Allow installing updates in Settings, then tap Install",
+  "settingsInstallPermissionSnack": "Enable \"Allow from this source\" in Settings, then return and tap Install.",
+  "settingsDownloadFailedSubtitle": "Download failed · Tap to retry",
+  "settingsInstallFailedSubtitle": "Unable to open installer · Tap to retry",
+  "settingsUpdateFailedSubtitle": "Unable to check right now · Tap to retry",
+  "settingsRetryAction": "Retry",
+  "settingsUpdateDialogTitle": "Update Available",
+  "settingsUpdateDialogBody": "A newer version (v{latest}) is available. You are currently using v{current}.",
+  "@settingsUpdateDialogBody": {
+    "placeholders": {
+      "latest": {
+        "type": "String"
+      },
+      "current": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsUpdateApkSize": "Download size: {size}",
+  "@settingsUpdateApkSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsUpdateLater": "Later",
   "btnSignOut": "Sign Out",
 
   "loginWelcomeBack": "Welcome back",
@@ -198,14 +564,60 @@
   "fieldPassword": "Password",
   "validationPasswordMin": "Password must be at least 6 characters",
   "btnSignIn": "Sign In",
+  "btnForgotPassword": "Forgot password?",
+  "forgotPasswordTitle": "Reset password",
+  "forgotPasswordSubtitle": "Enter your account email and we will send a 6-digit verification code.",
+  "resetPasswordTitle": "Verify and set new password",
+  "resetPasswordSubtitle": "Enter the 6-digit code sent to your email and choose a new password.",
+  "btnSendResetCode": "Send Verification Code",
+  "forgotPasswordCodeSentBanner": "Verification code sent to {email}. Valid for {minutes} minutes.",
+  "@forgotPasswordCodeSentBanner": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "forgotPasswordCodeSentSnack": "If an account exists for that email, a 6-digit verification code has been sent.",
+  "btnChangeEmail": "Change email",
+  "fieldVerificationCode": "6-Digit Verification Code",
+  "validationVerificationCode": "Enter the 6-digit verification code",
+  "fieldNewPassword": "New Password",
+  "fieldConfirmPassword": "Confirm New Password",
+  "validationPasswordsDoNotMatch": "Passwords do not match",
+  "btnResetPassword": "Reset Password",
+  "btnResendCode": "Resend code",
+  "btnResendCodeIn": "Resend code in {seconds}s",
+  "@btnResendCodeIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "btnBackToSignIn": "Back to Sign In",
+  "resetPasswordSuccessSnack": "Password updated. Sign in with your new password.",
+  "forgotPasswordFailedFallback": "Unable to send verification code. Please try again.",
+  "resetPasswordFailedFallback": "Unable to reset password. Please try again.",
   "loginNewHere": "New here?",
   "btnCreateAccountLink": "Create account",
   "registerTitle": "Create your account",
-  "registerSubtitle": "Set your home currency to start tracking multi-currency finances.",
+  "registerSubtitle": "Set your home currency and monthly revenue to start tracking.",
   "fieldFullName": "Full Name",
   "validationEnterYourName": "Enter your name",
   "validationUseMinChars": "Use at least 6 characters",
   "btnCreateAccount": "Create Account",
   "registerHaveAccount": "Already have an account?",
-  "btnSignInLink": "Sign in"
+  "btnSignInLink": "Sign in",
+  "showPasswordTooltip": "Show password",
+  "hidePasswordTooltip": "Hide password",
+  "clearSearchTooltip": "Clear search",
+  "pickerSelectCategory": "Select Category",
+  "pickerSearchCategoriesHint": "Search categories...",
+  "pickerSelectPaymentMethod": "Select Payment Method",
+  "pickerSearchPaymentMethodsHint": "Search payment methods...",
+  "pickerNoMatches": "No matching options found"
 }

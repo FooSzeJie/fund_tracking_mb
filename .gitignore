@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local / Production environment overrides (keep env/dev.json & env/prod.json.example tracked)
+env/prod.json
+env/*.local.json

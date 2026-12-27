@@ -1,0 +1,968 @@
+import 'package:flutter_riverpod/misc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:personal_finance_tracking_mobile/core/network/api_client.dart';
+import 'package:personal_finance_tracking_mobile/core/network/finance_api_service.dart';
+import 'package:personal_finance_tracking_mobile/core/storage/auth_session_storage.dart';
+import 'package:personal_finance_tracking_mobile/core/utils/icon_color_mapper.dart';
+
+/// Deterministic in-memory [FinanceApiClient] strictly for widget and unit tests.
+/// Mirrors the Spring Boot `/api/v1` contract without bundling any mock data into `lib/`.
+class FakeFinanceApiClient implements FinanceApiClient {
+  FakeFinanceApiClient({bool seeded = true}) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    _profile = const UserProfileDto(
+      id: 'user-1',
+      email: 'alex@example.com',
+      displayName: 'Alex',
+      baseCurrency: 'MYR',
+      defaultMonthlyRevenue: 5800.0,
+      themeMode: ThemeMode.system,
+      language: 'en',
+    );
+
+    _categories = [
+      const CategoryDto(
+        id: 'sys-cat-fnb',
+        name: 'Food & Beverage',
+        iconKey: 'restaurant',
+        colorHex: '#C84B31',
+        isSystem: true,
+        isArchived: false,
+      ),
+      const CategoryDto(
+        id: 'sys-cat-item',
+        name: 'Item',
+        iconKey: 'shopping_bag',
+        colorHex: '#1E5B94',
+        isSystem: true,
+        isArchived: false,
+      ),
+      const CategoryDto(
+        id: 'sys-cat-game',
+        name: 'Game',
+        iconKey: 'sports_esports',
+        colorHex: '#6D28D9',
+        isSystem: true,
+        isArchived: false,
+      ),
+      const CategoryDto(
+        id: 'sys-cat-network',
+        name: 'Network Fee',
+        iconKey: 'wifi',
+        colorHex: '#0F766E',
+        isSystem: true,
+        isArchived: false,
+      ),
+      const CategoryDto(
+        id: 'sys-cat-transport',
+        name: 'Transport',
+        iconKey: 'directions_car',
+        colorHex: '#B86B1B',
+        isSystem: true,
+        isArchived: false,
+      ),
+      const CategoryDto(
+        id: 'sys-cat-bills',
+        name: 'Bills',
+        iconKey: 'receipt_long',
+        colorHex: '#BE185D',
+        isSystem: true,
+        isArchived: false,
+      ),
+      const CategoryDto(
+        id: 'sys-cat-other',
+        name: 'Other',
+        iconKey: 'category',
+        colorHex: '#6B7280',
+        isSystem: true,
+        isArchived: false,
+      ),
+    ];
+
+    _paymentMethods = [
+      const PaymentMethodDto(
+        id: 'sys-pm-cash',
+        name: 'Cash',
+        iconKey: 'payments',
+        isSystem: true,
+        isArchived: false,
+      ),
+      const PaymentMethodDto(
+        id: 'sys-pm-tng',
+        name: 'TNG',
+        iconKey: 'qr_code',
+        isSystem: true,
+        isArchived: false,
+      ),
+      const PaymentMethodDto(
+        id: 'sys-pm-debit',
+        name: 'Debit Card',
+        iconKey: 'credit_card',
+        isSystem: true,
+        isArchived: false,
+      ),
+      const PaymentMethodDto(
+        id: 'sys-pm-credit',
+        name: 'Credit Card',
+        iconKey: 'credit_score',
+        isSystem: true,
+        isArchived: false,
+      ),
+      const PaymentMethodDto(
+        id: 'sys-pm-other',
+        name: 'Other',
+        iconKey: 'wallet',
+        isSystem: true,
+        isArchived: false,
+      ),
+    ];
+
+    if (seeded) {
+      _groups.addAll([
+        GroupDto(
+          id: 'grp_sg',
+          name: 'Singapore Trip 2026',
+          description: 'Weekend food & Marina Bay trip',
+          mode: 'SHARED',
+          inviteCode: '482910',
+          currency: 'SGD',
+          budgetAmount: 1500.0,
+          totalSpent: 145.0,
+          remainingAmount: 1355.0,
+          startDate: today.subtract(const Duration(days: 2)),
+          endDate: today.add(const Duration(days: 3)),
+          isArchived: false,
+          ownerId: _profile.id,
+          role: 'OWNER',
+          memberCount: 2,
+          createdAt: now.subtract(const Duration(days: 5)),
+          updatedAt: now.subtract(const Duration(hours: 2)),
+        ),
+        GroupDto(
+          id: 'grp_japan',
+          name: 'Japan Winter Trip',
+          description: 'Tokyo & Osaka solo trip',
+          mode: 'PERSONAL',
+          inviteCode: null,
+          currency: 'JPY',
+          budgetAmount: 180000.0,
+          totalSpent: 0.0,
+          remainingAmount: 180000.0,
+          startDate: today.add(const Duration(days: 15)),
+          endDate: today.add(const Duration(days: 22)),
+          isArchived: false,
+          ownerId: _profile.id,
+          role: 'OWNER',
+          memberCount: 1,
+          createdAt: now.subtract(const Duration(days: 7)),
+          updatedAt: now.subtract(const Duration(days: 1)),
+        ),
+      ]);
+
+      _joinableGroups['739204'] = GroupDto(
+        id: 'grp_bkk',
+        name: 'Bangkok Food Trip',
+        description: 'Street food & night markets',
+        mode: 'SHARED',
+        inviteCode: '739204',
+        currency: 'THB',
+        budgetAmount: 15000.0,
+        totalSpent: 0.0,
+        remainingAmount: 15000.0,
+        startDate: today.add(const Duration(days: 10)),
+        endDate: today.add(const Duration(days: 14)),
+        isArchived: false,
+        ownerId: 'user-2',
+        role: 'MEMBER',
+        memberCount: 2,
+        createdAt: now.subtract(const Duration(days: 3)),
+        updatedAt: now.subtract(const Duration(hours: 1)),
+      );
+
+      _expenses.addAll([
+        _makeExpense(
+          id: 'exp-1',
+          usageMode: 'DAILY',
+          categoryId: 'sys-cat-fnb',
+          paymentMethodId: 'sys-pm-tng',
+          amount: 18.50,
+          currency: 'MYR',
+          expenseDate: today,
+          title: 'Chicken rice & iced tea',
+          note: 'Lunch near office',
+        ),
+        _makeExpense(
+          id: 'exp-2',
+          usageMode: 'DAILY',
+          categoryId: 'sys-cat-fnb',
+          paymentMethodId: 'sys-pm-credit',
+          amount: 42.00,
+          currency: 'MYR',
+          expenseDate: today.subtract(const Duration(days: 1)),
+          title: 'Dinner with colleagues',
+          note: '',
+        ),
+        _makeExpense(
+          id: 'exp-3',
+          usageMode: 'DAILY',
+          categoryId: 'sys-cat-item',
+          paymentMethodId: 'sys-pm-debit',
+          amount: 149.00,
+          currency: 'MYR',
+          expenseDate: today.subtract(const Duration(days: 1)),
+          title: 'Mechanical keyboard switches',
+          note: '',
+        ),
+        _makeExpense(
+          id: 'exp-4',
+          usageMode: 'DAILY',
+          categoryId: 'sys-cat-network',
+          paymentMethodId: 'sys-pm-credit',
+          amount: 120.00,
+          currency: 'MYR',
+          expenseDate: today.subtract(const Duration(days: 2)),
+          title: 'Unifi fiber internet',
+          note: '',
+        ),
+        _makeExpense(
+          id: 'exp-5',
+          usageMode: 'DAILY',
+          categoryId: 'sys-cat-transport',
+          paymentMethodId: 'sys-pm-tng',
+          amount: 85.50,
+          currency: 'MYR',
+          expenseDate: today.subtract(const Duration(days: 3)),
+          title: 'Grab & MRT commute',
+          note: '',
+        ),
+        _makeExpense(
+          id: 'exp-6',
+          usageMode: 'DAILY',
+          categoryId: 'sys-cat-game',
+          paymentMethodId: 'sys-pm-credit',
+          amount: 32.00,
+          currency: 'MYR',
+          expenseDate: today.subtract(const Duration(days: 4)),
+          title: 'Indie RPG expansion',
+          note: '',
+        ),
+        _makeExpense(
+          id: 'exp-7',
+          usageMode: 'DAILY',
+          categoryId: 'sys-cat-bills',
+          paymentMethodId: 'sys-pm-debit',
+          amount: 180.00,
+          currency: 'MYR',
+          expenseDate: today.subtract(const Duration(days: 5)),
+          title: 'Electricity & water bill',
+          note: '',
+        ),
+        _makeExpense(
+          id: 'exp-grp-1',
+          usageMode: 'GROUP',
+          groupId: 'grp_sg',
+          categoryId: 'sys-cat-fnb',
+          paymentMethodId: 'sys-pm-credit',
+          amount: 145.00,
+          currency: 'SGD',
+          exchangeRate: 3.46,
+          expenseDate: today,
+          title: 'Chilli crab dinner at Marina Bay',
+          note: '',
+        ),
+      ]);
+    }
+  }
+
+  static const Map<String, double> _unitsPerMyr = {
+    'MYR': 1.0,
+    'SGD': 0.289017, // 1 SGD ~= 3.46 MYR
+    'USD': 0.224719, // 1 USD ~= 4.45 MYR
+    'JPY': 33.898305, // 1 JPY ~= 0.0295 MYR
+    'THB': 7.692308, // 1 THB ~= 0.13 MYR
+    'EUR': 0.206186, // 1 EUR ~= 4.85 MYR
+    'GBP': 0.176991, // 1 GBP ~= 5.65 MYR
+  };
+
+  late UserProfileDto _profile;
+  late List<CategoryDto> _categories;
+  late List<PaymentMethodDto> _paymentMethods;
+  final List<GroupDto> _groups = [];
+  final Map<String, GroupDto> _joinableGroups = {};
+  final List<ExpenseDto> _expenses = [];
+  final Map<String, MonthlyRevenueDto> _monthlyOverrides = {};
+  int _idCounter = 100;
+  int logoutCalls = 0;
+  final Map<String, String> _pendingResetCodes = {};
+  final Map<String, String> _passwordsByEmail = {};
+  String lastIssuedResetCode = '123456';
+
+  double _rate(String from, String to) {
+    final f = from.toUpperCase();
+    final t = to.toUpperCase();
+    if (f == t) return 1.0;
+    final fromPerMyr = _unitsPerMyr[f] ?? 1.0;
+    final toPerMyr = _unitsPerMyr[t] ?? 1.0;
+    return toPerMyr / fromPerMyr;
+  }
+
+  ExpenseDto _makeExpense({
+    required String id,
+    required String usageMode,
+    String? groupId,
+    required String categoryId,
+    required String paymentMethodId,
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime expenseDate,
+    String title = '',
+    required String note,
+  }) {
+    final cat = _categories.firstWhere(
+      (c) => c.id == categoryId,
+      orElse: () => _categories.last,
+    );
+    final pm = _paymentMethods.firstWhere(
+      (m) => m.id == paymentMethodId,
+      orElse: () => _paymentMethods.last,
+    );
+    final normalizedCur = currency.toUpperCase();
+    final rate = normalizedCur == _profile.baseCurrency
+        ? 1.0
+        : (exchangeRate ?? _rate(normalizedCur, _profile.baseCurrency));
+    final baseAmount = double.parse((amount * rate).toStringAsFixed(2));
+
+    String? groupCurrency;
+    double? groupAmount;
+    if (usageMode == 'GROUP' && groupId != null) {
+      final grp = _groups.where((g) => g.id == groupId).firstOrNull;
+      if (grp != null) {
+        groupCurrency = grp.currency;
+        groupAmount = normalizedCur == grp.currency
+            ? amount
+            : double.parse(
+                (amount * _rate(normalizedCur, grp.currency))
+                    .toStringAsFixed(2),
+              );
+      }
+    }
+
+    return ExpenseDto(
+      id: id,
+      usageMode: usageMode,
+      groupId: groupId,
+      paidByUserId: _profile.id,
+      paidByDisplayName: _profile.displayName,
+      categoryId: cat.id,
+      categoryName: cat.name,
+      categoryIconKey: cat.iconKey,
+      categoryColorHex: cat.colorHex,
+      paymentMethodId: pm.id,
+      paymentMethodName: pm.name,
+      paymentMethodIconKey: pm.iconKey,
+      amount: amount,
+      currency: normalizedCur,
+      exchangeRate: rate,
+      baseCurrency: _profile.baseCurrency,
+      baseAmount: baseAmount,
+      groupCurrency: groupCurrency,
+      groupAmount: groupAmount,
+      expenseDate: DateTime(
+        expenseDate.year,
+        expenseDate.month,
+        expenseDate.day,
+      ),
+      title: title.trim(),
+      note: note.trim(),
+    );
+  }
+
+  String _titleFromEmail(String email) {
+    final prefix = email.split('@').first.trim();
+    if (prefix.isEmpty) return 'User';
+    return prefix[0].toUpperCase() + prefix.substring(1);
+  }
+
+  @override
+  Future<AuthSessionDto> login({
+    required String email,
+    required String password,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    final expectedPassword = _passwordsByEmail[normalizedEmail];
+    if (password == 'wrongpass' ||
+        (expectedPassword != null && password != expectedPassword)) {
+      throw const ApiException(
+        message: 'Invalid email or password',
+        statusCode: 401,
+      );
+    }
+    _profile = UserProfileDto(
+      id: _profile.id,
+      email: normalizedEmail,
+      displayName: _titleFromEmail(normalizedEmail),
+      baseCurrency: _profile.baseCurrency,
+      defaultMonthlyRevenue: _profile.defaultMonthlyRevenue,
+      themeMode: _profile.themeMode,
+      language: _profile.language,
+    );
+    return AuthSessionDto(
+      accessToken: 'fake-access-token',
+      refreshToken: 'fake-refresh-token',
+      expiresIn: 900,
+      user: _profile,
+    );
+  }
+
+  @override
+  Future<AuthSessionDto> register({
+    required String email,
+    required String password,
+    required String displayName,
+    required String baseCurrency,
+    required double defaultMonthlyRevenue,
+    ThemeMode? themeMode,
+    String? language,
+  }) async {
+    _profile = UserProfileDto(
+      id: 'user-new-${++_idCounter}',
+      email: email.trim().toLowerCase(),
+      displayName: displayName.trim(),
+      baseCurrency: baseCurrency.trim().toUpperCase(),
+      defaultMonthlyRevenue: defaultMonthlyRevenue,
+      themeMode: themeMode ?? ThemeMode.system,
+      language: language ?? 'en',
+    );
+    return AuthSessionDto(
+      accessToken: 'fake-access-token',
+      refreshToken: 'fake-refresh-token',
+      expiresIn: 900,
+      user: _profile,
+    );
+  }
+
+  @override
+  Future<void> logout({String? refreshToken}) async {
+    logoutCalls++;
+  }
+
+  @override
+  Future<ForgotPasswordResultDto> forgotPassword({
+    required String email,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    _pendingResetCodes[normalizedEmail] = lastIssuedResetCode;
+    return const ForgotPasswordResultDto(
+      message:
+          'If an account exists for that email, a 6-digit verification code has been sent.',
+      expiresInMinutes: 15,
+    );
+  }
+
+  @override
+  Future<ResetPasswordResultDto> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    final expected = _pendingResetCodes[normalizedEmail];
+    if (expected == null || expected != code.trim()) {
+      throw const ApiException(
+        message:
+            'Invalid verification code. Please check the 6-digit code and try again.',
+        statusCode: 400,
+      );
+    }
+    _pendingResetCodes.remove(normalizedEmail);
+    _passwordsByEmail[normalizedEmail] = newPassword;
+    return const ResetPasswordResultDto(
+      message: 'Password has been reset successfully. You can now sign in.',
+    );
+  }
+
+  @override
+  Future<UserProfileDto> getMe() async => _profile;
+
+  @override
+  Future<UserProfileDto> updateMe({
+    String? displayName,
+    String? baseCurrency,
+    double? defaultMonthlyRevenue,
+    ThemeMode? themeMode,
+    String? language,
+  }) async {
+    _profile = UserProfileDto(
+      id: _profile.id,
+      email: _profile.email,
+      displayName: displayName?.trim() ?? _profile.displayName,
+      baseCurrency: baseCurrency?.trim().toUpperCase() ?? _profile.baseCurrency,
+      defaultMonthlyRevenue:
+          defaultMonthlyRevenue ?? _profile.defaultMonthlyRevenue,
+      themeMode: themeMode ?? _profile.themeMode,
+      language: language ?? _profile.language,
+    );
+    return _profile;
+  }
+
+  @override
+  Future<MonthlyRevenueDto> getMonthlyRevenue(String yearMonth) async {
+    final override = _monthlyOverrides[yearMonth];
+    if (override != null) return override;
+    return MonthlyRevenueDto(
+      yearMonth: yearMonth,
+      amount: _profile.defaultMonthlyRevenue,
+      currency: _profile.baseCurrency,
+      isDefault: true,
+      note: '',
+    );
+  }
+
+  @override
+  Future<MonthlyRevenueDto> upsertMonthlyRevenue({
+    required String yearMonth,
+    required double amount,
+    String? note,
+  }) async {
+    final dto = MonthlyRevenueDto(
+      yearMonth: yearMonth,
+      amount: amount,
+      currency: _profile.baseCurrency,
+      isDefault: false,
+      note: (note ?? '').trim(),
+    );
+    _monthlyOverrides[yearMonth] = dto;
+    return dto;
+  }
+
+  @override
+  Future<void> deleteMonthlyRevenue(String yearMonth) async {
+    _monthlyOverrides.remove(yearMonth);
+  }
+
+  @override
+  Future<List<CategoryDto>> listCategories() async =>
+      List<CategoryDto>.unmodifiable(_categories);
+
+  @override
+  Future<CategoryDto> createCategory({
+    required String name,
+    required IconData icon,
+    required Color color,
+  }) async {
+    final dto = CategoryDto(
+      id: 'cat-${++_idCounter}',
+      name: name.trim(),
+      iconKey: IconColorMapper.keyFromIcon(icon),
+      colorHex: IconColorMapper.hexFromColor(color),
+      isSystem: false,
+      isArchived: false,
+    );
+    _categories = [..._categories, dto];
+    return dto;
+  }
+
+  @override
+  Future<CategoryDto> updateCategory({
+    required String id,
+    required String name,
+    required IconData icon,
+    required Color color,
+  }) async {
+    final updated = CategoryDto(
+      id: id,
+      name: name.trim(),
+      iconKey: IconColorMapper.keyFromIcon(icon),
+      colorHex: IconColorMapper.hexFromColor(color),
+      isSystem: false,
+      isArchived: false,
+    );
+    _categories =
+        _categories.map((c) => c.id == id ? updated : c).toList();
+    return updated;
+  }
+
+  @override
+  Future<void> deleteCategory(String id) async {
+    _categories = _categories.where((c) => c.id != id).toList();
+  }
+
+  @override
+  Future<List<PaymentMethodDto>> listPaymentMethods() async =>
+      List<PaymentMethodDto>.unmodifiable(_paymentMethods);
+
+  @override
+  Future<PaymentMethodDto> createPaymentMethod({
+    required String name,
+    required IconData icon,
+  }) async {
+    final dto = PaymentMethodDto(
+      id: 'pm-${++_idCounter}',
+      name: name.trim(),
+      iconKey: IconColorMapper.keyFromIcon(icon, fallback: 'wallet'),
+      isSystem: false,
+      isArchived: false,
+    );
+    _paymentMethods = [..._paymentMethods, dto];
+    return dto;
+  }
+
+  @override
+  Future<PaymentMethodDto> updatePaymentMethod({
+    required String id,
+    required String name,
+    required IconData icon,
+  }) async {
+    final updated = PaymentMethodDto(
+      id: id,
+      name: name.trim(),
+      iconKey: IconColorMapper.keyFromIcon(icon, fallback: 'wallet'),
+      isSystem: false,
+      isArchived: false,
+    );
+    _paymentMethods =
+        _paymentMethods.map((m) => m.id == id ? updated : m).toList();
+    return updated;
+  }
+
+  @override
+  Future<void> deletePaymentMethod(String id) async {
+    _paymentMethods = _paymentMethods.where((m) => m.id != id).toList();
+  }
+
+  @override
+  Future<PagedExpensesDto> listExpenses({
+    String? usageMode,
+    String? groupId,
+    int page = 0,
+    int size = 100,
+  }) async {
+    final filtered = _expenses.where((e) {
+      if (usageMode != null && e.usageMode != usageMode) return false;
+      if (groupId != null && e.groupId != groupId) return false;
+      return true;
+    }).toList();
+    return PagedExpensesDto(
+      content: filtered,
+      page: page,
+      size: size,
+      totalElements: filtered.length,
+      totalPages: 1,
+      last: true,
+    );
+  }
+
+  @override
+  Future<ExpenseDto> createExpense({
+    required String usageMode,
+    String? groupId,
+    required String categoryId,
+    required String paymentMethodId,
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime expenseDate,
+    String title = '',
+    required String note,
+  }) async {
+    final created = _makeExpense(
+      id: 'exp-${++_idCounter}',
+      usageMode: usageMode,
+      groupId: groupId,
+      categoryId: categoryId,
+      paymentMethodId: paymentMethodId,
+      amount: amount,
+      currency: currency,
+      exchangeRate: exchangeRate,
+      expenseDate: expenseDate,
+      title: title,
+      note: note,
+    );
+    _expenses.insert(0, created);
+    return created;
+  }
+
+  @override
+  Future<ExpenseDto> updateExpense({
+    required String id,
+    required String usageMode,
+    String? groupId,
+    required String categoryId,
+    required String paymentMethodId,
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime expenseDate,
+    String title = '',
+    required String note,
+  }) async {
+    final updated = _makeExpense(
+      id: id,
+      usageMode: usageMode,
+      groupId: groupId,
+      categoryId: categoryId,
+      paymentMethodId: paymentMethodId,
+      amount: amount,
+      currency: currency,
+      exchangeRate: exchangeRate,
+      expenseDate: expenseDate,
+      title: title,
+      note: note,
+    );
+    final idx = _expenses.indexWhere((e) => e.id == id);
+    if (idx >= 0) {
+      _expenses[idx] = updated;
+    }
+    return updated;
+  }
+
+  @override
+  Future<void> deleteExpense(String id) async {
+    _expenses.removeWhere((e) => e.id == id);
+  }
+
+  @override
+  Future<List<GroupDto>> listGroups() async =>
+      List<GroupDto>.unmodifiable(_groups);
+
+  @override
+  Future<GroupDto> createGroup({
+    required String name,
+    required String description,
+    required String mode,
+    required String currency,
+    required double budgetAmount,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final now = DateTime.now();
+    final id = 'grp-${++_idCounter}';
+    final dto = GroupDto(
+      id: id,
+      name: name.trim(),
+      description: description.trim(),
+      mode: mode,
+      inviteCode: mode == 'SHARED'
+          ? (100000 + (_idCounter * 1234) % 900000).toString()
+          : null,
+      currency: currency.trim().toUpperCase(),
+      budgetAmount: budgetAmount,
+      totalSpent: 0.0,
+      remainingAmount: budgetAmount,
+      startDate: startDate,
+      endDate: endDate,
+      isArchived: false,
+      ownerId: _profile.id,
+      role: 'OWNER',
+      memberCount: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+    _groups.insert(0, dto);
+    return dto;
+  }
+
+  @override
+  Future<GroupDto> joinGroup(String inviteCode) async {
+    final code = inviteCode.trim();
+    if (_groups.any((g) => g.inviteCode == code)) {
+      throw const ApiException(
+        message: 'You are already a member of this group',
+        statusCode: 409,
+      );
+    }
+    final target = _joinableGroups.remove(code);
+    if (target == null) {
+      throw const ApiException(
+        message: 'Invalid invitation number',
+        statusCode: 404,
+      );
+    }
+    _groups.insert(0, target);
+    return target;
+  }
+
+  @override
+  Future<GroupDto> updateGroup({
+    required String id,
+    required String name,
+    required String description,
+    required String mode,
+    required String currency,
+    required double budgetAmount,
+  }) async {
+    final idx = _groups.indexWhere((g) => g.id == id);
+    if (idx < 0) {
+      throw const ApiException(message: 'Group not found', statusCode: 404);
+    }
+    final existing = _groups[idx];
+    final updated = GroupDto(
+      id: existing.id,
+      name: name.trim(),
+      description: description.trim(),
+      mode: mode,
+      inviteCode: mode == 'SHARED' ? (existing.inviteCode ?? '555123') : null,
+      currency: currency.trim().toUpperCase(),
+      budgetAmount: budgetAmount,
+      totalSpent: existing.totalSpent,
+      remainingAmount: budgetAmount - existing.totalSpent,
+      startDate: existing.startDate,
+      endDate: existing.endDate,
+      isArchived: existing.isArchived,
+      ownerId: existing.ownerId,
+      role: existing.role,
+      memberCount: existing.memberCount,
+      createdAt: existing.createdAt,
+      updatedAt: DateTime.now(),
+    );
+    _groups[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<GroupDto> regenerateInviteCode(String groupId) async {
+    final idx = _groups.indexWhere((g) => g.id == groupId);
+    if (idx < 0) {
+      throw const ApiException(message: 'Group not found', statusCode: 404);
+    }
+    final existing = _groups[idx];
+    final nextCode = (100000 + (++_idCounter * 7919) % 900000).toString();
+    final updated = GroupDto(
+      id: existing.id,
+      name: existing.name,
+      description: existing.description,
+      mode: existing.mode,
+      inviteCode: nextCode,
+      currency: existing.currency,
+      budgetAmount: existing.budgetAmount,
+      totalSpent: existing.totalSpent,
+      remainingAmount: existing.remainingAmount,
+      startDate: existing.startDate,
+      endDate: existing.endDate,
+      isArchived: existing.isArchived,
+      ownerId: existing.ownerId,
+      role: existing.role,
+      memberCount: existing.memberCount,
+      createdAt: existing.createdAt,
+      updatedAt: DateTime.now(),
+    );
+    _groups[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> deleteGroup(String groupId) async {
+    _groups.removeWhere((g) => g.id == groupId);
+    _expenses.removeWhere((e) => e.usageMode == 'GROUP' && e.groupId == groupId);
+  }
+
+  @override
+  Future<GroupSettlementDto> getGroupSettlements(String groupId) async {
+    final group = _groups.firstWhere(
+      (g) => g.id == groupId,
+      orElse: () => throw const ApiException(
+        message: 'Group not found',
+        statusCode: 404,
+      ),
+    );
+    final groupExpenses = _expenses
+        .where((e) => e.usageMode == 'GROUP' && e.groupId == groupId)
+        .toList();
+    final total = groupExpenses.fold<double>(
+      0.0,
+      (sum, e) => sum + (e.groupAmount ?? e.amount),
+    );
+    final share = group.memberCount > 0 ? total / group.memberCount : total;
+    final members = <MemberBalanceDto>[
+      MemberBalanceDto(
+        userId: _profile.id,
+        displayName: _profile.displayName,
+        totalPaid: total,
+        totalShare: share,
+        netBalance: total - share,
+      ),
+      if (group.memberCount > 1)
+        MemberBalanceDto(
+          userId: 'user-2',
+          displayName: 'Mei Lin',
+          totalPaid: 0.0,
+          totalShare: share,
+          netBalance: -share,
+        ),
+    ];
+    return GroupSettlementDto(
+      groupId: groupId,
+      currency: group.currency,
+      totalGroupSpending: total,
+      memberBalances: members,
+    );
+  }
+
+  @override
+  Future<ExchangeRatesDto> getExchangeRates({String? base}) async {
+    final targetBase = (base ?? _profile.baseCurrency).toUpperCase();
+    final rates = <String, double>{};
+    for (final code in _unitsPerMyr.keys) {
+      rates[code] = _rate(targetBase, code);
+    }
+    return ExchangeRatesDto(
+      base: targetBase,
+      rates: rates,
+      updatedAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<CurrencyConversionDto> convertCurrency({
+    required String from,
+    required String to,
+    required double amount,
+  }) async {
+    final rate = _rate(from, to);
+    return CurrencyConversionDto(
+      from: from.toUpperCase(),
+      to: to.toUpperCase(),
+      amount: amount,
+      rate: rate,
+      convertedAmount: double.parse((amount * rate).toStringAsFixed(2)),
+      updatedAt: DateTime.now(),
+    );
+  }
+}
+
+/// Builds a pre-authenticated test [ProviderScope] override list backed by
+/// [FakeFinanceApiClient] and [InMemoryAuthSessionStorage].
+List<Override> authenticatedTestOverrides({
+  FakeFinanceApiClient? api,
+  InMemoryAuthSessionStorage? storage,
+  List<Override> extra = const [],
+}) {
+  final fakeApi = api ?? FakeFinanceApiClient();
+  final memStorage = storage ?? InMemoryAuthSessionStorage();
+  return [
+    financeApiClientProvider.overrideWithValue(fakeApi),
+    authSessionStorageProvider.overrideWithValue(memStorage),
+    appBootstrapDataProvider.overrideWithValue(
+      const AppBootstrapData(
+        session: StoredAuthSession(
+          isAuthenticated: true,
+          userId: 'user-1',
+          userName: 'Alex',
+          userEmail: 'alex@example.com',
+          accessToken: 'fake-access-token',
+          refreshToken: 'fake-refresh-token',
+        ),
+        preferences: StoredUserPreferences(
+          themeMode: ThemeMode.system,
+          localeCode: 'en',
+          baseCurrency: 'MYR',
+          defaultMonthlyRevenue: 5800.0,
+        ),
+      ),
+    ),
+    ...extra,
+  ];
+}

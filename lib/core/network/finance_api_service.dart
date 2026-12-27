@@ -1,0 +1,1130 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../utils/icon_color_mapper.dart';
+import 'api_client.dart';
+
+// ---------------------------------------------------------------------------
+// API Response Models (1-to-1 with Spring Boot /api/v1 JSON contracts)
+// ---------------------------------------------------------------------------
+
+class UserProfileDto {
+  const UserProfileDto({
+    required this.id,
+    required this.email,
+    required this.displayName,
+    required this.baseCurrency,
+    required this.defaultMonthlyRevenue,
+    required this.themeMode,
+    required this.language,
+  });
+
+  final String id;
+  final String email;
+  final String displayName;
+  final String baseCurrency;
+  final double defaultMonthlyRevenue;
+  final ThemeMode themeMode;
+  final String language;
+
+  factory UserProfileDto.fromJson(Map<String, dynamic> json) {
+    final rawTheme = (json['themeMode'] as String? ?? 'SYSTEM').toUpperCase();
+    final themeMode = switch (rawTheme) {
+      'LIGHT' => ThemeMode.light,
+      'DARK' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+    final rawLang = (json['language'] as String? ?? 'en').toLowerCase();
+    return UserProfileDto(
+      id: json['id'].toString(),
+      email: (json['email'] as String? ?? '').trim(),
+      displayName: (json['displayName'] as String? ?? '').trim(),
+      baseCurrency: (json['baseCurrency'] as String? ?? 'MYR').toUpperCase(),
+      defaultMonthlyRevenue:
+          (json['defaultMonthlyRevenue'] as num? ?? 0).toDouble(),
+      themeMode: themeMode,
+      language: rawLang == 'zh' ? 'zh' : 'en',
+    );
+  }
+}
+
+class AuthSessionDto {
+  const AuthSessionDto({
+    required this.accessToken,
+    required this.refreshToken,
+    required this.expiresIn,
+    required this.user,
+  });
+
+  final String accessToken;
+  final String refreshToken;
+  final int expiresIn;
+  final UserProfileDto user;
+
+  factory AuthSessionDto.fromJson(Map<String, dynamic> json) {
+    return AuthSessionDto(
+      accessToken: json['accessToken'] as String? ?? '',
+      refreshToken: json['refreshToken'] as String? ?? '',
+      expiresIn: (json['expiresIn'] as num? ?? 900).toInt(),
+      user: UserProfileDto.fromJson(json['user'] as Map<String, dynamic>),
+    );
+  }
+}
+
+class ForgotPasswordResultDto {
+  const ForgotPasswordResultDto({
+    required this.message,
+    required this.expiresInMinutes,
+  });
+
+  final String message;
+  final int expiresInMinutes;
+
+  factory ForgotPasswordResultDto.fromJson(Map<String, dynamic> json) {
+    return ForgotPasswordResultDto(
+      message: (json['message'] as String? ?? '').trim(),
+      expiresInMinutes: (json['expiresInMinutes'] as num? ?? 15).toInt(),
+    );
+  }
+}
+
+class ResetPasswordResultDto {
+  const ResetPasswordResultDto({required this.message});
+
+  final String message;
+
+  factory ResetPasswordResultDto.fromJson(Map<String, dynamic> json) {
+    return ResetPasswordResultDto(
+      message: (json['message'] as String? ?? '').trim(),
+    );
+  }
+}
+
+class MonthlyRevenueDto {
+  const MonthlyRevenueDto({
+    required this.yearMonth,
+    required this.amount,
+    required this.currency,
+    required this.isDefault,
+    required this.note,
+  });
+
+  final String yearMonth;
+  final double amount;
+  final String currency;
+  final bool isDefault;
+  final String note;
+
+  factory MonthlyRevenueDto.fromJson(Map<String, dynamic> json) {
+    return MonthlyRevenueDto(
+      yearMonth: json['yearMonth'] as String? ?? '',
+      amount: (json['amount'] as num? ?? 0).toDouble(),
+      currency: (json['currency'] as String? ?? 'MYR').toUpperCase(),
+      isDefault: json['isDefault'] as bool? ?? true,
+      note: (json['note'] as String?) ?? '',
+    );
+  }
+}
+
+class CategoryDto {
+  const CategoryDto({
+    required this.id,
+    required this.name,
+    required this.iconKey,
+    required this.colorHex,
+    required this.isSystem,
+    required this.isArchived,
+  });
+
+  final String id;
+  final String name;
+  final String? iconKey;
+  final String? colorHex;
+  final bool isSystem;
+  final bool isArchived;
+
+  factory CategoryDto.fromJson(Map<String, dynamic> json) {
+    return CategoryDto(
+      id: json['id'].toString(),
+      name: (json['name'] as String? ?? '').trim(),
+      iconKey: json['icon'] as String?,
+      colorHex: json['color'] as String?,
+      isSystem: json['isSystem'] as bool? ?? false,
+      isArchived: json['isArchived'] as bool? ?? false,
+    );
+  }
+}
+
+class PaymentMethodDto {
+  const PaymentMethodDto({
+    required this.id,
+    required this.name,
+    required this.iconKey,
+    required this.isSystem,
+    required this.isArchived,
+  });
+
+  final String id;
+  final String name;
+  final String? iconKey;
+  final bool isSystem;
+  final bool isArchived;
+
+  factory PaymentMethodDto.fromJson(Map<String, dynamic> json) {
+    return PaymentMethodDto(
+      id: json['id'].toString(),
+      name: (json['name'] as String? ?? '').trim(),
+      iconKey: json['icon'] as String?,
+      isSystem: json['isSystem'] as bool? ?? false,
+      isArchived: json['isArchived'] as bool? ?? false,
+    );
+  }
+}
+
+class ExpenseDto {
+  const ExpenseDto({
+    required this.id,
+    required this.usageMode,
+    this.groupId,
+    required this.paidByUserId,
+    required this.paidByDisplayName,
+    required this.categoryId,
+    required this.categoryName,
+    this.categoryIconKey,
+    this.categoryColorHex,
+    required this.paymentMethodId,
+    required this.paymentMethodName,
+    this.paymentMethodIconKey,
+    required this.amount,
+    required this.currency,
+    required this.exchangeRate,
+    required this.baseCurrency,
+    required this.baseAmount,
+    this.groupCurrency,
+    this.groupAmount,
+    required this.expenseDate,
+    this.title = '',
+    required this.note,
+  });
+
+  final String id;
+  final String usageMode;
+  final String? groupId;
+  final String paidByUserId;
+  final String paidByDisplayName;
+  final String categoryId;
+  final String categoryName;
+  final String? categoryIconKey;
+  final String? categoryColorHex;
+  final String paymentMethodId;
+  final String paymentMethodName;
+  final String? paymentMethodIconKey;
+  final double amount;
+  final String currency;
+  final double exchangeRate;
+  final String baseCurrency;
+  final double baseAmount;
+  final String? groupCurrency;
+  final double? groupAmount;
+  final DateTime expenseDate;
+  final String title;
+  final String note;
+
+  factory ExpenseDto.fromJson(Map<String, dynamic> json) {
+    final cat = json['category'] as Map<String, dynamic>? ?? const {};
+    final pm = json['paymentMethod'] as Map<String, dynamic>? ?? const {};
+    final rawDate = (json['expenseDate'] as String? ?? '').trim();
+    final parsedDate = DateTime.tryParse(rawDate) ?? DateTime.now();
+
+    return ExpenseDto(
+      id: json['id'].toString(),
+      usageMode: (json['usageMode'] as String? ?? 'DAILY').toUpperCase(),
+      groupId: json['groupId']?.toString(),
+      paidByUserId: json['paidByUserId']?.toString() ?? '',
+      paidByDisplayName: (json['paidByDisplayName'] as String? ?? '').trim(),
+      categoryId: cat['id']?.toString() ?? '',
+      categoryName: (cat['name'] as String? ?? '').trim(),
+      categoryIconKey: cat['icon'] as String?,
+      categoryColorHex: cat['color'] as String?,
+      paymentMethodId: pm['id']?.toString() ?? '',
+      paymentMethodName: (pm['name'] as String? ?? '').trim(),
+      paymentMethodIconKey: pm['icon'] as String?,
+      amount: (json['amount'] as num? ?? 0).toDouble(),
+      currency: (json['currency'] as String? ?? 'MYR').toUpperCase(),
+      exchangeRate: (json['exchangeRate'] as num? ?? 1).toDouble(),
+      baseCurrency: (json['baseCurrency'] as String? ?? 'MYR').toUpperCase(),
+      baseAmount: (json['baseAmount'] as num? ?? 0).toDouble(),
+      groupCurrency: (json['groupCurrency'] as String?)?.toUpperCase(),
+      groupAmount: (json['groupAmount'] as num?)?.toDouble(),
+      expenseDate: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
+      title: (json['title'] as String? ?? '').trim(),
+      note: (json['note'] as String?) ?? '',
+    );
+  }
+}
+
+class PagedExpensesDto {
+  const PagedExpensesDto({
+    required this.content,
+    required this.page,
+    required this.size,
+    required this.totalElements,
+    required this.totalPages,
+    required this.last,
+  });
+
+  final List<ExpenseDto> content;
+  final int page;
+  final int size;
+  final int totalElements;
+  final int totalPages;
+  final bool last;
+
+  factory PagedExpensesDto.fromJson(Map<String, dynamic> json) {
+    final rawList = json['content'] as List<dynamic>? ?? const [];
+    return PagedExpensesDto(
+      content: rawList
+          .whereType<Map<String, dynamic>>()
+          .map(ExpenseDto.fromJson)
+          .toList(),
+      page: (json['page'] as num? ?? 0).toInt(),
+      size: (json['size'] as num? ?? 20).toInt(),
+      totalElements: (json['totalElements'] as num? ?? 0).toInt(),
+      totalPages: (json['totalPages'] as num? ?? 0).toInt(),
+      last: json['last'] as bool? ?? true,
+    );
+  }
+}
+
+class GroupDto {
+  const GroupDto({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.mode,
+    this.inviteCode,
+    required this.currency,
+    required this.budgetAmount,
+    required this.totalSpent,
+    required this.remainingAmount,
+    this.startDate,
+    this.endDate,
+    required this.isArchived,
+    required this.ownerId,
+    required this.role,
+    required this.memberCount,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final String mode;
+  final String? inviteCode;
+  final String currency;
+  final double budgetAmount;
+  final double totalSpent;
+  final double remainingAmount;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final bool isArchived;
+  final String ownerId;
+  final String role;
+  final int memberCount;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  factory GroupDto.fromJson(Map<String, dynamic> json) {
+    final now = DateTime.now();
+    return GroupDto(
+      id: json['id'].toString(),
+      name: (json['name'] as String? ?? '').trim(),
+      description: (json['description'] as String?) ?? '',
+      mode: (json['mode'] as String? ?? 'PERSONAL').toUpperCase(),
+      inviteCode: json['inviteCode'] as String?,
+      currency: (json['currency'] as String? ?? 'MYR').toUpperCase(),
+      budgetAmount: (json['budgetAmount'] as num? ?? 0).toDouble(),
+      totalSpent: (json['totalSpent'] as num? ?? 0).toDouble(),
+      remainingAmount: (json['remainingAmount'] as num? ?? 0).toDouble(),
+      startDate: json['startDate'] != null
+          ? DateTime.tryParse(json['startDate'].toString())
+          : null,
+      endDate: json['endDate'] != null
+          ? DateTime.tryParse(json['endDate'].toString())
+          : null,
+      isArchived: json['isArchived'] as bool? ?? false,
+      ownerId: json['ownerId']?.toString() ?? '',
+      role: (json['role'] as String? ?? 'OWNER').toUpperCase(),
+      memberCount: (json['memberCount'] as num? ?? 1).toInt(),
+      createdAt:
+          DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? now,
+      updatedAt:
+          DateTime.tryParse(json['updatedAt']?.toString() ?? '') ?? now,
+    );
+  }
+}
+
+class MemberBalanceDto {
+  const MemberBalanceDto({
+    required this.userId,
+    required this.displayName,
+    required this.totalPaid,
+    required this.totalShare,
+    required this.netBalance,
+  });
+
+  final String userId;
+  final String displayName;
+  final double totalPaid;
+  final double totalShare;
+  final double netBalance;
+
+  factory MemberBalanceDto.fromJson(Map<String, dynamic> json) {
+    return MemberBalanceDto(
+      userId: json['userId']?.toString() ?? '',
+      displayName: (json['displayName'] as String? ?? '').trim(),
+      totalPaid: (json['totalPaid'] as num? ?? 0).toDouble(),
+      totalShare: (json['totalShare'] as num? ?? 0).toDouble(),
+      netBalance: (json['netBalance'] as num? ?? 0).toDouble(),
+    );
+  }
+}
+
+class GroupSettlementDto {
+  const GroupSettlementDto({
+    required this.groupId,
+    required this.currency,
+    required this.totalGroupSpending,
+    required this.memberBalances,
+  });
+
+  final String groupId;
+  final String currency;
+  final double totalGroupSpending;
+  final List<MemberBalanceDto> memberBalances;
+
+  factory GroupSettlementDto.fromJson(Map<String, dynamic> json) {
+    final balances = json['memberBalances'] as List<dynamic>? ?? const [];
+    return GroupSettlementDto(
+      groupId: json['groupId']?.toString() ?? '',
+      currency: (json['currency'] as String? ?? 'MYR').toUpperCase(),
+      totalGroupSpending: (json['totalGroupSpending'] as num? ?? 0).toDouble(),
+      memberBalances: balances
+          .whereType<Map<String, dynamic>>()
+          .map(MemberBalanceDto.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class ExchangeRatesDto {
+  const ExchangeRatesDto({
+    required this.base,
+    required this.rates,
+    required this.updatedAt,
+  });
+
+  final String base;
+  final Map<String, double> rates;
+  final DateTime updatedAt;
+
+  factory ExchangeRatesDto.fromJson(Map<String, dynamic> json) {
+    final rawRates = json['rates'] as Map<String, dynamic>? ?? const {};
+    final parsedRates = <String, double>{};
+    for (final entry in rawRates.entries) {
+      if (entry.value is num) {
+        parsedRates[entry.key.toUpperCase()] = (entry.value as num).toDouble();
+      }
+    }
+    return ExchangeRatesDto(
+      base: (json['base'] as String? ?? 'MYR').toUpperCase(),
+      rates: parsedRates,
+      updatedAt:
+          DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
+              DateTime.now(),
+    );
+  }
+}
+
+class CurrencyConversionDto {
+  const CurrencyConversionDto({
+    required this.from,
+    required this.to,
+    required this.amount,
+    required this.rate,
+    required this.convertedAmount,
+    required this.updatedAt,
+  });
+
+  final String from;
+  final String to;
+  final double amount;
+  final double rate;
+  final double convertedAmount;
+  final DateTime updatedAt;
+
+  factory CurrencyConversionDto.fromJson(Map<String, dynamic> json) {
+    return CurrencyConversionDto(
+      from: (json['from'] as String? ?? '').toUpperCase(),
+      to: (json['to'] as String? ?? '').toUpperCase(),
+      amount: (json['amount'] as num? ?? 0).toDouble(),
+      rate: (json['rate'] as num? ?? 1).toDouble(),
+      convertedAmount: (json['convertedAmount'] as num? ?? 0).toDouble(),
+      updatedAt:
+          DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
+              DateTime.now(),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Abstract API Contract (implemented by DioFinanceApiClient; fakeable in tests)
+// ---------------------------------------------------------------------------
+
+abstract class FinanceApiClient {
+  Future<AuthSessionDto> login({
+    required String email,
+    required String password,
+  });
+
+  Future<AuthSessionDto> register({
+    required String email,
+    required String password,
+    required String displayName,
+    required String baseCurrency,
+    required double defaultMonthlyRevenue,
+    ThemeMode? themeMode,
+    String? language,
+  });
+
+  Future<void> logout({String? refreshToken});
+
+  Future<ForgotPasswordResultDto> forgotPassword({required String email});
+
+  Future<ResetPasswordResultDto> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  });
+
+  Future<UserProfileDto> getMe();
+
+  Future<UserProfileDto> updateMe({
+    String? displayName,
+    String? baseCurrency,
+    double? defaultMonthlyRevenue,
+    ThemeMode? themeMode,
+    String? language,
+  });
+
+  Future<MonthlyRevenueDto> getMonthlyRevenue(String yearMonth);
+
+  Future<MonthlyRevenueDto> upsertMonthlyRevenue({
+    required String yearMonth,
+    required double amount,
+    String? note,
+  });
+
+  Future<void> deleteMonthlyRevenue(String yearMonth);
+
+  Future<List<CategoryDto>> listCategories();
+
+  Future<CategoryDto> createCategory({
+    required String name,
+    required IconData icon,
+    required Color color,
+  });
+
+  Future<CategoryDto> updateCategory({
+    required String id,
+    required String name,
+    required IconData icon,
+    required Color color,
+  });
+
+  Future<void> deleteCategory(String id);
+
+  Future<List<PaymentMethodDto>> listPaymentMethods();
+
+  Future<PaymentMethodDto> createPaymentMethod({
+    required String name,
+    required IconData icon,
+  });
+
+  Future<PaymentMethodDto> updatePaymentMethod({
+    required String id,
+    required String name,
+    required IconData icon,
+  });
+
+  Future<void> deletePaymentMethod(String id);
+
+  Future<PagedExpensesDto> listExpenses({
+    String? usageMode,
+    String? groupId,
+    int page = 0,
+    int size = 100,
+  });
+
+  Future<ExpenseDto> createExpense({
+    required String usageMode,
+    String? groupId,
+    required String categoryId,
+    required String paymentMethodId,
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime expenseDate,
+    String title = '',
+    required String note,
+  });
+
+  Future<ExpenseDto> updateExpense({
+    required String id,
+    required String usageMode,
+    String? groupId,
+    required String categoryId,
+    required String paymentMethodId,
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime expenseDate,
+    String title = '',
+    required String note,
+  });
+
+  Future<void> deleteExpense(String id);
+
+  Future<List<GroupDto>> listGroups();
+
+  Future<GroupDto> createGroup({
+    required String name,
+    required String description,
+    required String mode,
+    required String currency,
+    required double budgetAmount,
+    DateTime? startDate,
+    DateTime? endDate,
+  });
+
+  Future<GroupDto> joinGroup(String inviteCode);
+
+  Future<GroupDto> updateGroup({
+    required String id,
+    required String name,
+    required String description,
+    required String mode,
+    required String currency,
+    required double budgetAmount,
+  });
+
+  Future<GroupDto> regenerateInviteCode(String groupId);
+
+  Future<void> deleteGroup(String groupId);
+
+  Future<GroupSettlementDto> getGroupSettlements(String groupId);
+
+  Future<ExchangeRatesDto> getExchangeRates({String? base});
+
+  Future<CurrencyConversionDto> convertCurrency({
+    required String from,
+    required String to,
+    required double amount,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Production Dio Implementation
+// ---------------------------------------------------------------------------
+
+class DioFinanceApiClient implements FinanceApiClient {
+  DioFinanceApiClient(this._dio);
+
+  final Dio _dio;
+
+  static String _themeToApi(ThemeMode mode) => switch (mode) {
+        ThemeMode.light => 'LIGHT',
+        ThemeMode.dark => 'DARK',
+        ThemeMode.system => 'SYSTEM',
+      };
+
+  static String _formatDate(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  /// Rounds monetary values to 2 decimal places (`NUMERIC(14, 2)` on backend).
+  static double _roundMoney(double value) =>
+      double.parse(value.toStringAsFixed(2));
+
+  /// Rounds exchange rates to 6 decimal places (`NUMERIC(18, 6)` on backend).
+  static double _roundRate(double value) =>
+      double.parse(value.toStringAsFixed(6));
+
+  Future<T> _guard<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  @override
+  Future<AuthSessionDto> login({
+    required String email,
+    required String password,
+  }) =>
+      _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/auth/login',
+          data: {
+            'email': email.trim(),
+            'password': password,
+          },
+        );
+        return AuthSessionDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<AuthSessionDto> register({
+    required String email,
+    required String password,
+    required String displayName,
+    required String baseCurrency,
+    required double defaultMonthlyRevenue,
+    ThemeMode? themeMode,
+    String? language,
+  }) =>
+      _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/auth/register',
+          data: {
+            'email': email.trim(),
+            'password': password,
+            'displayName': displayName.trim(),
+            'baseCurrency': baseCurrency.trim().toUpperCase(),
+            'defaultMonthlyRevenue': _roundMoney(defaultMonthlyRevenue),
+            if (themeMode != null) 'themeMode': _themeToApi(themeMode),
+            'language': ?language,
+          },
+        );
+        return AuthSessionDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<void> logout({String? refreshToken}) => _guard(() async {
+        await _dio.post<void>(
+          '/auth/logout',
+          data: refreshToken != null && refreshToken.isNotEmpty
+              ? {'refreshToken': refreshToken}
+              : null,
+        );
+      });
+
+  @override
+  Future<ForgotPasswordResultDto> forgotPassword({required String email}) =>
+      _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/auth/forgot-password',
+          data: {'email': email.trim()},
+        );
+        return ForgotPasswordResultDto.fromJson(res.data ?? const {});
+      });
+
+  @override
+  Future<ResetPasswordResultDto> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) =>
+      _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/auth/reset-password',
+          data: {
+            'email': email.trim(),
+            'code': code.trim(),
+            'newPassword': newPassword,
+          },
+        );
+        return ResetPasswordResultDto.fromJson(res.data ?? const {});
+      });
+
+  @override
+  Future<UserProfileDto> getMe() => _guard(() async {
+        final res = await _dio.get<Map<String, dynamic>>('/users/me');
+        return UserProfileDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<UserProfileDto> updateMe({
+    String? displayName,
+    String? baseCurrency,
+    double? defaultMonthlyRevenue,
+    ThemeMode? themeMode,
+    String? language,
+  }) =>
+      _guard(() async {
+        final body = <String, dynamic>{
+          if (displayName != null) 'displayName': displayName.trim(),
+          if (baseCurrency != null)
+            'baseCurrency': baseCurrency.trim().toUpperCase(),
+          if (defaultMonthlyRevenue != null)
+            'defaultMonthlyRevenue': _roundMoney(defaultMonthlyRevenue),
+          if (themeMode != null) 'themeMode': _themeToApi(themeMode),
+          'language': ?language,
+        };
+        final res =
+            await _dio.patch<Map<String, dynamic>>('/users/me', data: body);
+        return UserProfileDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<MonthlyRevenueDto> getMonthlyRevenue(String yearMonth) =>
+      _guard(() async {
+        final res = await _dio
+            .get<Map<String, dynamic>>('/monthly-revenues/$yearMonth');
+        return MonthlyRevenueDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<MonthlyRevenueDto> upsertMonthlyRevenue({
+    required String yearMonth,
+    required double amount,
+    String? note,
+  }) =>
+      _guard(() async {
+        final trimmedNote = (note ?? '').trim();
+        final res = await _dio.put<Map<String, dynamic>>(
+          '/monthly-revenues/$yearMonth',
+          data: {
+            'amount': _roundMoney(amount),
+            if (trimmedNote.isNotEmpty) 'note': trimmedNote,
+          },
+        );
+        return MonthlyRevenueDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<void> deleteMonthlyRevenue(String yearMonth) => _guard(() async {
+        await _dio.delete<void>('/monthly-revenues/$yearMonth');
+      });
+
+  @override
+  Future<List<CategoryDto>> listCategories() => _guard(() async {
+        final res = await _dio.get<List<dynamic>>('/categories');
+        return (res.data ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(CategoryDto.fromJson)
+            .toList();
+      });
+
+  @override
+  Future<CategoryDto> createCategory({
+    required String name,
+    required IconData icon,
+    required Color color,
+  }) =>
+      _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/categories',
+          data: {
+            'name': name.trim(),
+            'icon': IconColorMapper.keyFromIcon(icon),
+            'color': IconColorMapper.hexFromColor(color),
+          },
+        );
+        return CategoryDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<CategoryDto> updateCategory({
+    required String id,
+    required String name,
+    required IconData icon,
+    required Color color,
+  }) =>
+      _guard(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/categories/$id',
+          data: {
+            'name': name.trim(),
+            'icon': IconColorMapper.keyFromIcon(icon),
+            'color': IconColorMapper.hexFromColor(color),
+          },
+        );
+        return CategoryDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<void> deleteCategory(String id) => _guard(() async {
+        await _dio.delete<void>('/categories/$id');
+      });
+
+  @override
+  Future<List<PaymentMethodDto>> listPaymentMethods() => _guard(() async {
+        final res = await _dio.get<List<dynamic>>('/payment-methods');
+        return (res.data ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(PaymentMethodDto.fromJson)
+            .toList();
+      });
+
+  @override
+  Future<PaymentMethodDto> createPaymentMethod({
+    required String name,
+    required IconData icon,
+  }) =>
+      _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/payment-methods',
+          data: {
+            'name': name.trim(),
+            'icon': IconColorMapper.keyFromIcon(icon, fallback: 'wallet'),
+          },
+        );
+        return PaymentMethodDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<PaymentMethodDto> updatePaymentMethod({
+    required String id,
+    required String name,
+    required IconData icon,
+  }) =>
+      _guard(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/payment-methods/$id',
+          data: {
+            'name': name.trim(),
+            'icon': IconColorMapper.keyFromIcon(icon, fallback: 'wallet'),
+          },
+        );
+        return PaymentMethodDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<void> deletePaymentMethod(String id) => _guard(() async {
+        await _dio.delete<void>('/payment-methods/$id');
+      });
+
+  @override
+  Future<PagedExpensesDto> listExpenses({
+    String? usageMode,
+    String? groupId,
+    int page = 0,
+    int size = 100,
+  }) =>
+      _guard(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/expenses',
+          queryParameters: {
+            'usageMode': ?usageMode,
+            'groupId': ?groupId,
+            'page': page,
+            'size': size,
+          },
+        );
+        return PagedExpensesDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<ExpenseDto> createExpense({
+    required String usageMode,
+    String? groupId,
+    required String categoryId,
+    required String paymentMethodId,
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime expenseDate,
+    String title = '',
+    required String note,
+  }) =>
+      _guard(() async {
+        final trimmedTitle = title.trim();
+        final trimmedNote = note.trim();
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/expenses',
+          data: {
+            'usageMode': usageMode,
+            'groupId': ?groupId,
+            'categoryId': categoryId,
+            'paymentMethodId': paymentMethodId,
+            'amount': _roundMoney(amount),
+            'currency': currency.trim().toUpperCase(),
+            if (exchangeRate != null) 'exchangeRate': _roundRate(exchangeRate),
+            'expenseDate': _formatDate(expenseDate),
+            if (trimmedTitle.isNotEmpty) 'title': trimmedTitle,
+            if (trimmedNote.isNotEmpty) 'note': trimmedNote,
+          },
+        );
+        return ExpenseDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<ExpenseDto> updateExpense({
+    required String id,
+    required String usageMode,
+    String? groupId,
+    required String categoryId,
+    required String paymentMethodId,
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime expenseDate,
+    String title = '',
+    required String note,
+  }) =>
+      _guard(() async {
+        final trimmedTitle = title.trim();
+        final trimmedNote = note.trim();
+        final res = await _dio.put<Map<String, dynamic>>(
+          '/expenses/$id',
+          data: {
+            'usageMode': usageMode,
+            'groupId': ?groupId,
+            'categoryId': categoryId,
+            'paymentMethodId': paymentMethodId,
+            'amount': _roundMoney(amount),
+            'currency': currency.trim().toUpperCase(),
+            if (exchangeRate != null) 'exchangeRate': _roundRate(exchangeRate),
+            'expenseDate': _formatDate(expenseDate),
+            'title': trimmedTitle.isNotEmpty ? trimmedTitle : null,
+            'note': trimmedNote.isNotEmpty ? trimmedNote : null,
+          },
+        );
+        return ExpenseDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<void> deleteExpense(String id) => _guard(() async {
+        await _dio.delete<void>('/expenses/$id');
+      });
+
+  @override
+  Future<List<GroupDto>> listGroups() => _guard(() async {
+        final res = await _dio.get<List<dynamic>>('/groups');
+        return (res.data ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(GroupDto.fromJson)
+            .toList();
+      });
+
+  @override
+  Future<GroupDto> createGroup({
+    required String name,
+    required String description,
+    required String mode,
+    required String currency,
+    required double budgetAmount,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) =>
+      _guard(() async {
+        final trimmedDesc = description.trim();
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/groups',
+          data: {
+            'name': name.trim(),
+            if (trimmedDesc.isNotEmpty) 'description': trimmedDesc,
+            'mode': mode,
+            'currency': currency.trim().toUpperCase(),
+            'budgetAmount': _roundMoney(budgetAmount),
+            if (startDate != null) 'startDate': _formatDate(startDate),
+            if (endDate != null) 'endDate': _formatDate(endDate),
+          },
+        );
+        return GroupDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<GroupDto> joinGroup(String inviteCode) => _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/groups/join',
+          data: {'inviteCode': inviteCode.trim()},
+        );
+        return GroupDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<GroupDto> updateGroup({
+    required String id,
+    required String name,
+    required String description,
+    required String mode,
+    required String currency,
+    required double budgetAmount,
+  }) =>
+      _guard(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/groups/$id',
+          data: {
+            'name': name.trim(),
+            'description': description.trim(),
+            'mode': mode,
+            'currency': currency.trim().toUpperCase(),
+            'budgetAmount': _roundMoney(budgetAmount),
+          },
+        );
+        return GroupDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<GroupDto> regenerateInviteCode(String groupId) => _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/groups/$groupId/regenerate-invite-code',
+        );
+        return GroupDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<void> deleteGroup(String groupId) => _guard(() async {
+        await _dio.delete<void>('/groups/$groupId');
+      });
+
+  @override
+  Future<GroupSettlementDto> getGroupSettlements(String groupId) =>
+      _guard(() async {
+        final res =
+            await _dio.get<Map<String, dynamic>>('/groups/$groupId/settlements');
+        return GroupSettlementDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<ExchangeRatesDto> getExchangeRates({String? base}) => _guard(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/exchange/rates',
+          queryParameters: {
+            if (base != null && base.isNotEmpty) 'base': base.toUpperCase(),
+          },
+        );
+        return ExchangeRatesDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<CurrencyConversionDto> convertCurrency({
+    required String from,
+    required String to,
+    required double amount,
+  }) =>
+      _guard(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/exchange/convert',
+          queryParameters: {
+            'from': from.toUpperCase(),
+            'to': to.toUpperCase(),
+            'amount': _roundMoney(amount),
+          },
+        );
+        return CurrencyConversionDto.fromJson(res.data!);
+      });
+}
+
+/// Global API client provider (overridden in widget tests with an in-memory fake).
+final financeApiClientProvider = Provider<FinanceApiClient>((ref) {
+  return DioFinanceApiClient(ref.watch(apiDioProvider));
+});

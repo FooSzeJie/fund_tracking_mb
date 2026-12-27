@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'core/state/finance_ui_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'l10n/app_localizations.dart';
@@ -12,12 +13,8 @@ class PersonalFinanceApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
-    final themeMode = ref.watch(
-      financeUiProvider.select((s) => s.themeMode),
-    );
-    final locale = ref.watch(
-      financeUiProvider.select((s) => s.locale),
-    );
+    final themeMode = ref.watch(financeUiProvider.select((s) => s.themeMode));
+    final locale = ref.watch(financeUiProvider.select((s) => s.locale));
 
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,

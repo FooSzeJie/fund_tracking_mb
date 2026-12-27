@@ -1,0 +1,9 @@
+{
+  "APP_ENV": "prod",
+  "API_BASE_URL": "https://fund-tracking-be.cloud.run/api/v1",
+  "API_KEY_MOBILE": "replace-with-prod-mobile-api-key",
+  "ENABLE_LOGGING": false,
+  "USE_MOCK_DATA": false,
+  "GITHUB_OWNER": "FooSzeJie",
+  "GITHUB_REPO": "fund_tracking_mb"
+}
