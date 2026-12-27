@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Personal Finance Tracking",
+  "appTitle": "Personal Finance",
   "@appTitle": {
     "description": "Application title"
   },
@@ -217,6 +217,11 @@
   "fieldDescriptionOptional": "Description (optional)",
   "fieldDescriptionHint": "Flights, hotels, and dining",
   "fieldStartingBudget": "Starting Budget",
+  "groupsSetBudgetTitle": "Set a starting budget",
+  "groupsSetBudgetOnSubtitle": "Track remaining money and budget progress",
+  "groupsSetBudgetOffSubtitle": "No budget limit — track total spending only",
+  "groupsNoBudgetBadge": "No budget",
+  "groupsBudgetHintOptional": "0 for no budget",
   "validationBudgetPositive": "Enter budget > 0",
   "btnCreateGroup": "Create Group",
   "btnUpdateGroup": "Update Group",

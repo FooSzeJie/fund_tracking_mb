@@ -430,6 +430,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fieldStartingBudget => '初始预算金额';
 
   @override
+  String get groupsSetBudgetTitle => '设置初始预算';
+
+  @override
+  String get groupsSetBudgetOnSubtitle => '追踪剩余预算与使用进度';
+
+  @override
+  String get groupsSetBudgetOffSubtitle => '不设预算上限，仅统计总花费';
+
+  @override
+  String get groupsNoBudgetBadge => '未设预算';
+
+  @override
+  String get groupsBudgetHintOptional => '填 0 或留空表示不设预算';
+
+  @override
   String get validationBudgetPositive => '请输入大于 0 的预算';
 
   @override

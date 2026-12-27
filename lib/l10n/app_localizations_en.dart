@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Personal Finance Tracking';
+  String get appTitle => 'Personal Finance';
 
   @override
   String get navHome => 'Home';
@@ -438,6 +438,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fieldStartingBudget => 'Starting Budget';
+
+  @override
+  String get groupsSetBudgetTitle => 'Set a starting budget';
+
+  @override
+  String get groupsSetBudgetOnSubtitle =>
+      'Track remaining money and budget progress';
+
+  @override
+  String get groupsSetBudgetOffSubtitle =>
+      'No budget limit — track total spending only';
+
+  @override
+  String get groupsNoBudgetBadge => 'No budget';
+
+  @override
+  String get groupsBudgetHintOptional => '0 for no budget';
 
   @override
   String get validationBudgetPositive => 'Enter budget > 0';

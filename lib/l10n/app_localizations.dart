@@ -98,7 +98,7 @@ abstract class AppLocalizations {
   /// Application title
   ///
   /// In en, this message translates to:
-  /// **'Personal Finance Tracking'**
+  /// **'Personal Finance'**
   String get appTitle;
 
   /// No description provided for @navHome.
@@ -874,6 +874,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Starting Budget'**
   String get fieldStartingBudget;
+
+  /// No description provided for @groupsSetBudgetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a starting budget'**
+  String get groupsSetBudgetTitle;
+
+  /// No description provided for @groupsSetBudgetOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track remaining money and budget progress'**
+  String get groupsSetBudgetOnSubtitle;
+
+  /// No description provided for @groupsSetBudgetOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No budget limit — track total spending only'**
+  String get groupsSetBudgetOffSubtitle;
+
+  /// No description provided for @groupsNoBudgetBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'No budget'**
+  String get groupsNoBudgetBadge;
+
+  /// No description provided for @groupsBudgetHintOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'0 for no budget'**
+  String get groupsBudgetHintOptional;
 
   /// No description provided for @validationBudgetPositive.
   ///
