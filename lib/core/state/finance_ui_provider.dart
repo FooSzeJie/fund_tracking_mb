@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../network/api_client.dart';
 import '../network/finance_api_service.dart';
 import '../storage/auth_session_storage.dart';
+import '../utils/currency_formatter.dart';
 import '../utils/icon_color_mapper.dart';
 
 /// Strictly separates everyday spending (feeds Monthly View) from Travel/Event Groups.
@@ -415,6 +416,21 @@ class FinanceUiState {
   double get monthlyRevenue =>
       selectedMonthRevenueOverride?.amount ?? defaultMonthlyRevenue;
 
+  /// Dynamic currency list fed by backend `/api/v1/exchange/rates`, falling back
+  /// to core defaults while offline or before login.
+  List<String> get availableCurrencies {
+    if (exchangeRates.isEmpty) {
+      return CurrencyFormatter.mergeCurrencies(
+        CurrencyFormatter.supportedCurrencies,
+        ensureIncluded: [baseCurrency],
+      );
+    }
+    return CurrencyFormatter.mergeCurrencies(
+      [...exchangeRates.keys, exchangeRatesBase],
+      ensureIncluded: [baseCurrency],
+    );
+  }
+
   /// Computes conversion rate `1 fromCurrency -> X toCurrency` from backend FX rates.
   double rateBetween(String fromCurrency, String toCurrency) {
     final from = fromCurrency.trim().toUpperCase();
@@ -814,19 +830,21 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     state = state.copyWith(isSyncing: true, clearSyncError: true);
     try {
       final selectedMonthKey = state.selectedMonthKey;
-      final profileFuture = _api.getMe();
-      final categoriesFuture = _api.listCategories();
-      final methodsFuture = _api.listPaymentMethods();
-      final groupsFuture = _api.listGroups();
-      final dailyExpensesFuture = _fetchAllExpenses(usageMode: 'DAILY');
-      final monthRevenueFuture = _api.getMonthlyRevenue(selectedMonthKey);
-
-      final profile = await profileFuture;
-      final categories = await categoriesFuture;
-      final methods = await methodsFuture;
-      final groupDtos = await groupsFuture;
-      final dailyExpenses = await dailyExpensesFuture;
-      final monthRevenue = await monthRevenueFuture;
+      final (
+        profile,
+        categories,
+        methods,
+        groupDtos,
+        dailyExpenses,
+        monthRevenue,
+      ) = await (
+        _api.getMe(),
+        _api.listCategories(),
+        _api.listPaymentMethods(),
+        _api.listGroups(),
+        _fetchAllExpenses(usageMode: 'DAILY'),
+        _api.getMonthlyRevenue(selectedMonthKey),
+      ).wait;
 
       ExchangeRatesDto? ratesDto;
       try {
@@ -1092,6 +1110,20 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       state = state.copyWith(baseCurrency: previous);
       await _persistPreferences();
       rethrow;
+    }
+  }
+
+  /// Refreshes latest exchange rates & newly added currencies from backend.
+  Future<void> refreshExchangeRates() async {
+    if (!state.isAuthenticated) return;
+    try {
+      final ratesDto = await _api.getExchangeRates(base: state.baseCurrency);
+      state = state.copyWith(
+        exchangeRatesBase: ratesDto.base,
+        exchangeRates: ratesDto.rates,
+      );
+    } catch (_) {
+      // Keep cached rates if temporarily offline.
     }
   }
 

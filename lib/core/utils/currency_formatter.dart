@@ -10,6 +10,25 @@ abstract final class CurrencyFormatter {
     'EUR': '€',
     'GBP': '£',
     'THB': '฿',
+    'AUD': 'A\$',
+    'CNY': 'CN¥',
+    'HKD': 'HK\$',
+    'IDR': 'Rp ',
+    'KRW': '₩',
+    'TWD': 'NT\$',
+    'VND': '₫',
+    'PHP': '₱',
+    'CAD': 'C\$',
+    'NZD': 'NZ\$',
+    'CHF': 'CHF ',
+    'INR': '₹',
+  };
+
+  static const Set<String> _zeroDecimalCurrencies = {
+    'JPY',
+    'KRW',
+    'VND',
+    'IDR',
   };
 
   static const List<String> supportedCurrencies = [
@@ -22,13 +41,47 @@ abstract final class CurrencyFormatter {
     'THB',
   ];
 
+  /// Builds a deduplicated dropdown currency list combining live backend currencies
+  /// (including any custom currencies added in the Superadmin Dashboard) with core defaults.
+  static List<String> mergeCurrencies(
+    Iterable<String> dynamicCodes, {
+    Iterable<String> ensureIncluded = const [],
+  }) {
+    final normalizedDynamic = <String>{
+      for (final raw in dynamicCodes)
+        if (raw.trim().length == 3) raw.trim().toUpperCase(),
+      for (final raw in ensureIncluded)
+        if (raw.trim().length == 3) raw.trim().toUpperCase(),
+    };
+
+    if (normalizedDynamic.isEmpty) {
+      return supportedCurrencies;
+    }
+
+    final ordered = <String>[];
+    // Preserve core currency ordering when present, plus MYR always first if present
+    for (final code in supportedCurrencies) {
+      if (normalizedDynamic.contains(code)) {
+        ordered.add(code);
+      }
+    }
+    // Append newly added backend currencies alphabetically (e.g. AUD, CNY, KRW, TWD)
+    final extras = normalizedDynamic
+        .where((code) => !ordered.contains(code))
+        .toList()
+      ..sort();
+    ordered.addAll(extras);
+    return ordered;
+  }
+
   static String format(
     double amount,
     String currency, {
     bool showSign = false,
   }) {
-    final symbol = _symbols[currency] ?? '$currency ';
-    final decimals = currency == 'JPY' ? 0 : 2;
+    final code = currency.trim().toUpperCase();
+    final symbol = _symbols[code] ?? '$code ';
+    final decimals = _zeroDecimalCurrencies.contains(code) ? 0 : 2;
     final formatter = NumberFormat.currency(
       symbol: symbol,
       decimalDigits: decimals,
