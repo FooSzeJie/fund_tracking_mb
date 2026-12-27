@@ -1311,4 +1311,92 @@ void main() {
 
     expect(find.text('Hi, Jayden'), findsOneWidget);
   });
+
+  testWidgets(
+      'Travel groups allow optional zero budget via switch or 0 input and show Total Spent cleanly',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fakeApi = FakeFinanceApiClient();
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: authenticatedTestOverrides(api: fakeApi),
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Navigate to Groups tab
+    await tester.tap(find.text('Groups'));
+    await tester.pumpAndSettle();
+
+    // 1) Create a group with "Set a starting budget" toggled OFF
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Group Name'),
+      'Open Guangzhou Trip',
+    );
+    await tester.tap(find.byKey(const ValueKey('group_set_budget_switch')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, 'Starting Budget'), findsNothing);
+
+    await tester.tap(find.text('Create Group'));
+    await tester.pumpAndSettle();
+
+    // Card renders Total Spent + No budget badge (no Over Budget alarm)
+    expect(find.text('Open Guangzhou Trip'), findsOneWidget);
+    expect(find.text('No budget'), findsOneWidget);
+
+    // Open Group Detail -> shows Total Spent + No budget pill
+    await tester.tap(find.text('Open Guangzhou Trip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Total Spent'), findsOneWidget);
+    expect(find.text('No budget'), findsOneWidget);
+    expect(find.text('Starting Budget'), findsNothing);
+
+    // Edit group later to enable a budget of 1500
+    await tester.tap(find.byTooltip('More options for Open Guangzhou Trip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    // Budget switch starts OFF because budgetAmount == 0; turn ON and enter 1500
+    await tester.tap(find.byKey(const ValueKey('group_set_budget_switch')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Starting Budget'),
+      '1500',
+    );
+    await tester.tap(find.text('Update Group'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Remaining Money'), findsOneWidget);
+    expect(find.text('Starting Budget'), findsOneWidget);
+    expect(find.text('No budget'), findsNothing);
+
+    // Return to Groups and verify entering 0 directly also works
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Group Name'),
+      'Zero Input Trip',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Starting Budget'),
+      '0',
+    );
+    await tester.tap(find.text('Create Group'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Zero Input Trip'), findsOneWidget);
+    expect(find.text('No budget'), findsOneWidget);
+  });
 }
