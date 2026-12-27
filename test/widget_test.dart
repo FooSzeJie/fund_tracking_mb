@@ -1056,20 +1056,29 @@ void main() {
     expect(devEnv.isProd, isFalse);
     expect(devEnv.label, 'DEV');
     expect(devEnv.apiBaseUrl, 'http://10.0.2.2:8080/api/v1');
+    expect(devEnv.apiKey, 'pft_mb_dev_local_2026_key');
     expect(devEnv.enableLogging, isTrue);
     expect(devEnv.useMockData, isFalse);
 
     final prodEnv = AppEnv.parse(
       envName: 'prod',
       apiBaseUrl: 'https://api.example.com/api/v1/',
+      apiKey: 'pft_mb_prod_custom_key_1234',
     );
     expect(prodEnv.flavor, AppFlavor.prod);
     expect(prodEnv.isProd, isTrue);
     expect(prodEnv.isDev, isFalse);
     expect(prodEnv.label, 'PROD');
     expect(prodEnv.apiBaseUrl, 'https://api.example.com/api/v1');
+    expect(prodEnv.apiKey, 'pft_mb_prod_custom_key_1234');
     expect(prodEnv.enableLogging, isFalse);
     expect(prodEnv.useMockData, isFalse);
+
+    final prodEnvNoKey = AppEnv.parse(
+      envName: 'prod',
+      apiBaseUrl: 'https://api.example.com/api/v1/',
+    );
+    expect(prodEnvNoKey.apiKey, isEmpty);
 
     final devContainer = ProviderContainer(
       overrides: [appEnvProvider.overrideWithValue(devEnv)],
@@ -1077,6 +1086,7 @@ void main() {
     addTearDown(devContainer.dispose);
     final devDio = devContainer.read(apiDioProvider);
     expect(devDio.options.baseUrl, 'http://10.0.2.2:8080/api/v1');
+    expect(devDio.options.headers['X-API-Key'], 'pft_mb_dev_local_2026_key');
     expect(devDio.interceptors.any((i) => i is LogInterceptor), isTrue);
 
     final prodContainer = ProviderContainer(
@@ -1085,6 +1095,7 @@ void main() {
     addTearDown(prodContainer.dispose);
     final prodDio = prodContainer.read(apiDioProvider);
     expect(prodDio.options.baseUrl, 'https://api.example.com/api/v1');
+    expect(prodDio.options.headers['X-API-Key'], 'pft_mb_prod_custom_key_1234');
     expect(prodDio.interceptors.any((i) => i is LogInterceptor), isFalse);
   });
 
