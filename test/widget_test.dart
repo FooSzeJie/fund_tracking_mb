@@ -701,10 +701,14 @@ void main() {
     expect(find.text('Dinner with colleagues'), findsOneWidget);
     expect(find.text('Chicken rice & iced tea'), findsNothing);
 
-    // Tap Week -> shows this week's daily items (Monday..Sunday of current week)
+    // Tap Week -> shows the Monday..Sunday week containing the anchored date (yesterday)
     await tester.tap(find.text('Week'));
     await tester.pumpAndSettle();
-    final daysFromMonday = DateTime.now().weekday - 1;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final anchorDate = today.subtract(const Duration(days: 1));
+    final weekStart = anchorDate.subtract(Duration(days: anchorDate.weekday - 1));
+    final weekEnd = weekStart.add(const Duration(days: 6));
     final seededByDaysAgo = <int, double>{
       0: 18.50,
       1: 42.00 + 149.00,
@@ -713,18 +717,26 @@ void main() {
       4: 32.00,
       5: 180.00,
     };
-    final expectedWeekTotal = seededByDaysAgo.entries
-        .where((e) => e.key <= daysFromMonday)
-        .fold<double>(0, (sum, e) => sum + e.value);
+    final expectedWeekTotal = seededByDaysAgo.entries.where((e) {
+      final d = today.subtract(Duration(days: e.key));
+      return !d.isBefore(weekStart) && !d.isAfter(weekEnd);
+    }).fold<double>(0, (sum, e) => sum + e.value);
     expect(
       find.text('RM ${expectedWeekTotal.toStringAsFixed(2)}'),
       findsOneWidget,
     );
 
-    // Tap Month -> shows full month's RM 627.00 items
+    // Tap Month -> shows anchored month's daily items
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
-    expect(find.text('RM 627.00'), findsOneWidget);
+    final expectedMonthTotal = seededByDaysAgo.entries.where((e) {
+      final d = today.subtract(Duration(days: e.key));
+      return d.year == anchorDate.year && d.month == anchorDate.month;
+    }).fold<double>(0, (sum, e) => sum + e.value);
+    expect(
+      find.text('RM ${expectedMonthTotal.toStringAsFixed(2)}'),
+      findsOneWidget,
+    );
 
     // Tap All -> clears period stepper and returns to all daily items
     await tester.tap(find.text('All'));
@@ -1203,5 +1215,100 @@ void main() {
     expect(merged, ['MYR', 'USD', 'SGD', 'AUD', 'KRW', 'TWD']);
     expect(CurrencyFormatter.format(50.0, 'AUD'), 'A\$50.00');
     expect(CurrencyFormatter.format(12000.0, 'KRW'), '₩12,000');
+  });
+
+  testWidgets(
+      'Forgot password by email flow sends 6-digit code, validates reset, and returns to login',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fakeApi = FakeFinanceApiClient(seeded: false);
+    final storage = InMemoryAuthSessionStorage();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          financeApiClientProvider.overrideWithValue(fakeApi),
+          authSessionStorageProvider.overrideWithValue(storage),
+        ],
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Enter email on LoginScreen and tap Forgot password?
+    final loginEmailField = find.widgetWithText(TextFormField, 'Email');
+    await tester.enterText(loginEmailField, 'jayden@example.com');
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+
+    // Arrives at ForgotPasswordScreen with email prefilled
+    expect(find.text('Reset password'), findsOneWidget);
+    expect(find.text('jayden@example.com'), findsOneWidget);
+
+    // Request 6-digit verification code
+    await tester.tap(find.text('Send Verification Code'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Verify and set new password'), findsOneWidget);
+    expect(
+      find.textContaining('Verification code sent to jayden@example.com'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Resend code in'), findsOneWidget);
+
+    // Mismatched confirm password is caught by client validation
+    await tester.enterText(
+      find.widgetWithText(TextFormField, '6-Digit Verification Code'),
+      '999999',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'New Password'),
+      'newsecret99',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Confirm New Password'),
+      'mismatch99',
+    );
+    await tester.tap(find.text('Reset Password'));
+    await tester.pumpAndSettle();
+    expect(find.text('Passwords do not match'), findsOneWidget);
+
+    // Wrong 6-digit code returns API error and stays on verification step
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Confirm New Password'),
+      'newsecret99',
+    );
+    await tester.tap(find.text('Reset Password'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Invalid verification code'),
+      findsOneWidget,
+    );
+    expect(find.text('Verify and set new password'), findsOneWidget);
+
+    // Correct 6-digit code resets password and routes back to LoginScreen
+    await tester.enterText(
+      find.widgetWithText(TextFormField, '6-Digit Verification Code'),
+      fakeApi.lastIssuedResetCode,
+    );
+    await tester.tap(find.text('Reset Password'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('jayden@example.com'), findsOneWidget);
+
+    // Sign in with the new password succeeds
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'newsecret99',
+    );
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hi, Jayden'), findsOneWidget);
   });
 }

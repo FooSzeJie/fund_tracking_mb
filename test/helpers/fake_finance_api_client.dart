@@ -295,6 +295,9 @@ class FakeFinanceApiClient implements FinanceApiClient {
   final Map<String, MonthlyRevenueDto> _monthlyOverrides = {};
   int _idCounter = 100;
   int logoutCalls = 0;
+  final Map<String, String> _pendingResetCodes = {};
+  final Map<String, String> _passwordsByEmail = {};
+  String lastIssuedResetCode = '123456';
 
   double _rate(String from, String to) {
     final f = from.toUpperCase();
@@ -388,13 +391,15 @@ class FakeFinanceApiClient implements FinanceApiClient {
     required String email,
     required String password,
   }) async {
-    if (password == 'wrongpass') {
+    final normalizedEmail = email.trim().toLowerCase();
+    final expectedPassword = _passwordsByEmail[normalizedEmail];
+    if (password == 'wrongpass' ||
+        (expectedPassword != null && password != expectedPassword)) {
       throw const ApiException(
         message: 'Invalid email or password',
         statusCode: 401,
       );
     }
-    final normalizedEmail = email.trim().toLowerCase();
     _profile = UserProfileDto(
       id: _profile.id,
       email: normalizedEmail,
@@ -442,6 +447,41 @@ class FakeFinanceApiClient implements FinanceApiClient {
   @override
   Future<void> logout({String? refreshToken}) async {
     logoutCalls++;
+  }
+
+  @override
+  Future<ForgotPasswordResultDto> forgotPassword({
+    required String email,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    _pendingResetCodes[normalizedEmail] = lastIssuedResetCode;
+    return const ForgotPasswordResultDto(
+      message:
+          'If an account exists for that email, a 6-digit verification code has been sent.',
+      expiresInMinutes: 15,
+    );
+  }
+
+  @override
+  Future<ResetPasswordResultDto> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    final expected = _pendingResetCodes[normalizedEmail];
+    if (expected == null || expected != code.trim()) {
+      throw const ApiException(
+        message:
+            'Invalid verification code. Please check the 6-digit code and try again.',
+        statusCode: 400,
+      );
+    }
+    _pendingResetCodes.remove(normalizedEmail);
+    _passwordsByEmail[normalizedEmail] = newPassword;
+    return const ResetPasswordResultDto(
+      message: 'Password has been reset successfully. You can now sign in.',
+    );
   }
 
   @override
