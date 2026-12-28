@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/allocation_strip.dart';
 import '../../../../core/widgets/amount_text.dart';
+import '../../../../core/widgets/app_alert.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../transactions/presentation/widgets/quick_add_transaction_sheet.dart';
@@ -54,6 +56,23 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _showMonthYearPickerSheet(
+    BuildContext context,
+    FinanceUiNotifier notifier,
+    DateTime selectedMonth,
+  ) async {
+    final picked = await showModalBottomSheet<DateTime>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _MonthYearPickerSheet(initialMonth: selectedMonth),
+    );
+    if (picked != null) {
+      notifier.selectMonth(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(financeUiProvider);
@@ -82,6 +101,15 @@ class HomeScreen extends ConsumerWidget {
                   breakdown: breakdown,
                   onPrevMonth: () => notifier.shiftMonth(-1),
                   onNextMonth: () => notifier.shiftMonth(1),
+                  onPickMonth: () => _showMonthYearPickerSheet(
+                    context,
+                    notifier,
+                    state.selectedMonth,
+                  ),
+                  onJumpToCurrentMonth: () {
+                    final now = DateTime.now();
+                    notifier.selectMonth(DateTime(now.year, now.month, 1));
+                  },
                   onEditRevenue: () =>
                       _showEditMonthlyRevenueSheet(context, state),
                 ),
@@ -282,6 +310,8 @@ class _IndigoMonthlyHeader extends StatelessWidget {
     required this.breakdown,
     required this.onPrevMonth,
     required this.onNextMonth,
+    required this.onPickMonth,
+    required this.onJumpToCurrentMonth,
     required this.onEditRevenue,
   });
 
@@ -289,6 +319,8 @@ class _IndigoMonthlyHeader extends StatelessWidget {
   final List<CategoryBreakdownEntry> breakdown;
   final VoidCallback onPrevMonth;
   final VoidCallback onNextMonth;
+  final VoidCallback onPickMonth;
+  final VoidCallback onJumpToCurrentMonth;
   final VoidCallback onEditRevenue;
 
   @override
@@ -298,6 +330,12 @@ class _IndigoMonthlyHeader extends StatelessWidget {
     final l10n = context.l10n;
     final localeTag = context.localeTag;
 
+    final now = DateTime.now();
+    final isCurrentMonth = state.selectedMonth.year == now.year &&
+        state.selectedMonth.month == now.month;
+    final isFutureMonth = state.selectedMonth.year > now.year ||
+        (state.selectedMonth.year == now.year &&
+            state.selectedMonth.month > now.month);
     final isPositiveSavings = state.monthlyTotalSaved >= 0;
     final spentPct = state.monthlyRevenue <= 0
         ? (state.monthlyDailySpending > 0 ? 100 : 0)
@@ -325,7 +363,7 @@ class _IndigoMonthlyHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Top row: Greeting + Fixed-frame Month Switcher (wraps cleanly at >= 1.25x text scale)
+                  // Top row: Greeting + Highlighted tappable Month Switcher
                   Builder(
                     builder: (context) {
                       final largeText =
@@ -339,11 +377,24 @@ class _IndigoMonthlyHeader extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       );
+                      final monthPillBg = isCurrentMonth
+                          ? palette.headerWell
+                          : palette.headerTravelPillBg;
+                      final monthPillBorder = isCurrentMonth
+                          ? theme.colorScheme.primary.withValues(alpha: 0.35)
+                          : palette.headerTravelPillText.withValues(alpha: 0.5);
+                      final monthPillInk = isCurrentMonth
+                          ? palette.headerOnSurface
+                          : palette.headerTravelPillText;
+
                       final monthPill = Container(
                         decoration: BoxDecoration(
-                          color: palette.headerWell,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: palette.headerWellBorder),
+                          color: monthPillBg,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: monthPillBorder,
+                            width: isCurrentMonth ? 1.2 : 1.4,
+                          ),
                         ),
                         child: Row(
                           mainAxisSize:
@@ -356,25 +407,54 @@ class _IndigoMonthlyHeader extends StatelessWidget {
                               icon: Icon(
                                 Icons.chevron_left_rounded,
                                 size: 20,
-                                color: palette.headerOnSurface,
+                                color: monthPillInk,
                               ),
                               constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
+                                minWidth: 44,
+                                minHeight: 44,
                               ),
                               padding: EdgeInsets.zero,
                             ),
                             Flexible(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(minWidth: 88),
-                                child: Text(
-                                  monthText,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    color: palette.headerOnSurface,
-                                    fontWeight: FontWeight.w700,
+                              child: Semantics(
+                                button: true,
+                                label:
+                                    '${l10n.homePickMonthTooltip}: $monthText',
+                                child: InkWell(
+                                  key: const ValueKey('home_month_picker_btn'),
+                                  onTap: onPickMonth,
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 10,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            monthText,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.labelLarge
+                                                ?.copyWith(
+                                              color: monthPillInk,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 2),
+                                        Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          size: 16,
+                                          color: monthPillInk,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -385,11 +465,11 @@ class _IndigoMonthlyHeader extends StatelessWidget {
                               icon: Icon(
                                 Icons.chevron_right_rounded,
                                 size: 20,
-                                color: palette.headerOnSurface,
+                                color: monthPillInk,
                               ),
                               constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
+                                minWidth: 44,
+                                minHeight: 44,
                               ),
                               padding: EdgeInsets.zero,
                             ),
@@ -417,6 +497,56 @@ class _IndigoMonthlyHeader extends StatelessWidget {
                       );
                     },
                   ),
+                  if (!isCurrentMonth) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.history_rounded,
+                          size: 14,
+                          color: palette.headerTravelPillText,
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            isFutureMonth
+                                ? l10n.homeViewingFutureMonth
+                                : l10n.homeViewingPastMonth,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: palette.headerTravelPillText,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          key: const ValueKey('home_back_to_current_month_btn'),
+                          onPressed: onJumpToCurrentMonth,
+                          style: TextButton.styleFrom(
+                            foregroundColor: palette.headerOnSurface,
+                            backgroundColor: palette.headerWell,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(99),
+                              side: BorderSide(color: palette.headerWellBorder),
+                            ),
+                          ),
+                          icon: const Icon(Icons.today_rounded, size: 14),
+                          label: Text(
+                            l10n.homeJumpToCurrentMonth,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: palette.headerOnSurface,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 16),
 
                   // Hero Total Saved + Savings Rate badge
@@ -1098,7 +1228,6 @@ class _EditMonthlyRevenueSheetState
 
   Future<void> _save() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final amount = double.parse(_amountController.text.trim());
 
@@ -1110,13 +1239,11 @@ class _EditMonthlyRevenueSheetState
             note: _noteController.text,
           );
       if (!mounted) return;
+      AppAlert.success(context, l10n.revenueUpdatedSnack);
       Navigator.of(context).pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.revenueUpdatedSnack)),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -1124,7 +1251,6 @@ class _EditMonthlyRevenueSheetState
 
   Future<void> _resetToDefault() async {
     if (_submitting) return;
-    final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
 
     setState(() => _submitting = true);
@@ -1133,13 +1259,11 @@ class _EditMonthlyRevenueSheetState
           .read(financeUiProvider.notifier)
           .clearMonthlyRevenueOverride(widget.monthKey);
       if (!mounted) return;
+      AppAlert.success(context, l10n.revenueRevertedSnack);
       Navigator.of(context).pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.revenueRevertedSnack)),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -1248,6 +1372,167 @@ class _EditMonthlyRevenueSheetState
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Interactive Month & Year Picker bottom sheet for jumping directly to any
+/// month or back to the current month in a single tap.
+class _MonthYearPickerSheet extends StatefulWidget {
+  const _MonthYearPickerSheet({required this.initialMonth});
+
+  final DateTime initialMonth;
+
+  @override
+  State<_MonthYearPickerSheet> createState() => _MonthYearPickerSheetState();
+}
+
+class _MonthYearPickerSheetState extends State<_MonthYearPickerSheet> {
+  late int _displayYear;
+
+  @override
+  void initState() {
+    super.initState();
+    _displayYear = widget.initialMonth.year;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = context.palette;
+    final l10n = context.l10n;
+    final localeTag = context.localeTag;
+    final now = DateTime.now();
+    final isCurrentSelected = widget.initialMonth.year == now.year &&
+        widget.initialMonth.month == now.month;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: palette.hairline,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.homePickMonthTitle,
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close_rounded),
+                tooltip: l10n.commonClose,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                onPressed: () => setState(() => _displayYear -= 1),
+                icon: const Icon(Icons.chevron_left_rounded),
+                tooltip: '${_displayYear - 1}',
+              ),
+              Text(
+                '$_displayYear',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              IconButton(
+                onPressed: () => setState(() => _displayYear += 1),
+                icon: const Icon(Icons.chevron_right_rounded),
+                tooltip: '${_displayYear + 1}',
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 2.35,
+            ),
+            itemCount: 12,
+            itemBuilder: (context, index) {
+              final month = index + 1;
+              final monthDate = DateTime(_displayYear, month, 1);
+              final label = DateFormat.MMM(localeTag).format(monthDate);
+              final isSelected = _displayYear == widget.initialMonth.year &&
+                  month == widget.initialMonth.month;
+              final isCurrent =
+                  _displayYear == now.year && month == now.month;
+
+              return Material(
+                color: isSelected
+                    ? theme.colorScheme.primary
+                    : (isCurrent
+                        ? theme.colorScheme.primaryContainer
+                        : palette.ledgerWell),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: BorderSide(
+                    color: isSelected
+                        ? theme.colorScheme.primary
+                        : (isCurrent
+                            ? theme.colorScheme.primary.withValues(alpha: 0.45)
+                            : palette.hairline),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).pop(monthDate),
+                  child: Center(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: isSelected
+                            ? Colors.white
+                            : (isCurrent
+                                ? theme.colorScheme.onPrimaryContainer
+                                : palette.inkPrimary),
+                        fontWeight: (isSelected || isCurrent)
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          if (!isCurrentSelected) ...[
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).pop(
+                DateTime(now.year, now.month, 1),
+              ),
+              icon: const Icon(Icons.today_rounded, size: 18),
+              label: Text(l10n.homeBackToCurrentMonth),
+            ),
+          ],
+        ],
       ),
     );
   }
