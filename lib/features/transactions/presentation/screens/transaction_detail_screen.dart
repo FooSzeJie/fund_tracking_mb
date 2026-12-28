@@ -8,6 +8,7 @@ import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/amount_text.dart';
+import '../../../../core/widgets/app_alert.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../widgets/quick_add_transaction_sheet.dart';
 
@@ -52,15 +53,14 @@ class TransactionDetailScreen extends ConsumerWidget {
 
     if (confirmed != true || !context.mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(financeUiProvider.notifier).deleteExpense(expense.id);
       if (!context.mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(l10n.txDeletedSnack)));
+      AppAlert.success(context, l10n.txDeletedSnack);
       onDeleted();
     } on ApiException catch (e) {
       if (!context.mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     }
   }
 

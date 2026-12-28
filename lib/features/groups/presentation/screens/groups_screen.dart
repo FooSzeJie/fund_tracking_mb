@@ -7,6 +7,7 @@ import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/amount_text.dart';
+import '../../../../core/widgets/app_alert.dart';
 import '../../../../core/widgets/budget_progress_bar.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../widgets/currency_converter_sheet.dart';
@@ -1140,7 +1141,6 @@ class _JoinGroupSheetState extends ConsumerState<_JoinGroupSheet> {
 
   Future<void> _submit() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
 
     setState(() => _submitting = true);
@@ -1149,16 +1149,22 @@ class _JoinGroupSheetState extends ConsumerState<_JoinGroupSheet> {
           .read(financeUiProvider.notifier)
           .joinGroupByInviteCode(_codeController.text);
       if (!mounted) return;
-      Navigator.of(context).pop();
       final msg = switch (result) {
         JoinGroupResult.joined => l10n.joinGroupSuccess,
         JoinGroupResult.alreadyMember => l10n.joinGroupAlreadyMember,
         JoinGroupResult.notFound => l10n.joinGroupNotFound,
       };
-      messenger.showSnackBar(SnackBar(content: Text(msg)));
+      AppAlert.show(
+        context,
+        msg,
+        tone: result == JoinGroupResult.joined
+            ? AppAlertTone.success
+            : AppAlertTone.error,
+      );
+      Navigator.of(context).pop();
     } on ApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

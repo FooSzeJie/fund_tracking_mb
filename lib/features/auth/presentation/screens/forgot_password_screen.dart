@@ -9,6 +9,7 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/finance_api_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_alert.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({
@@ -109,23 +110,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       });
       _startResendCooldown();
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(context.l10n.forgotPasswordCodeSentSnack)),
-        );
+      AppAlert.success(context, context.l10n.forgotPasswordCodeSentSnack);
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(context.l10n.forgotPasswordFailedFallback)),
-        );
+      AppAlert.error(context, context.l10n.forgotPasswordFailedFallback);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -144,24 +135,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           );
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(context.l10n.resetPasswordSuccessSnack)),
-        );
+      AppAlert.success(context, context.l10n.resetPasswordSuccessSnack);
       _goBackToLogin(prefillEmail: email);
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(context.l10n.resetPasswordFailedFallback)),
-        );
+      AppAlert.error(context, context.l10n.resetPasswordFailedFallback);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
