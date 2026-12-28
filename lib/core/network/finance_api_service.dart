@@ -18,6 +18,8 @@ class UserProfileDto {
     required this.defaultMonthlyRevenue,
     required this.themeMode,
     required this.language,
+    this.spendingWarningMode = 'NONE',
+    this.spendingWarningValue,
   });
 
   final String id;
@@ -27,6 +29,8 @@ class UserProfileDto {
   final double defaultMonthlyRevenue;
   final ThemeMode themeMode;
   final String language;
+  final String spendingWarningMode;
+  final double? spendingWarningValue;
 
   factory UserProfileDto.fromJson(Map<String, dynamic> json) {
     final rawTheme = (json['themeMode'] as String? ?? 'SYSTEM').toUpperCase();
@@ -36,6 +40,8 @@ class UserProfileDto {
       _ => ThemeMode.system,
     };
     final rawLang = (json['language'] as String? ?? 'en').toLowerCase();
+    final rawWarnMode =
+        (json['spendingWarningMode'] as String? ?? 'NONE').toUpperCase();
     return UserProfileDto(
       id: json['id'].toString(),
       email: (json['email'] as String? ?? '').trim(),
@@ -45,6 +51,8 @@ class UserProfileDto {
           (json['defaultMonthlyRevenue'] as num? ?? 0).toDouble(),
       themeMode: themeMode,
       language: rawLang == 'zh' ? 'zh' : 'en',
+      spendingWarningMode: rawWarnMode,
+      spendingWarningValue: (json['spendingWarningValue'] as num?)?.toDouble(),
     );
   }
 }
@@ -97,6 +105,84 @@ class ResetPasswordResultDto {
   factory ResetPasswordResultDto.fromJson(Map<String, dynamic> json) {
     return ResetPasswordResultDto(
       message: (json['message'] as String? ?? '').trim(),
+    );
+  }
+}
+
+class FixedExpenseDto {
+  const FixedExpenseDto({
+    required this.id,
+    required this.categoryId,
+    required this.categoryName,
+    required this.categoryIconKey,
+    required this.categoryColorHex,
+    required this.paymentMethodId,
+    required this.paymentMethodName,
+    required this.paymentMethodIconKey,
+    required this.title,
+    required this.amount,
+    required this.currency,
+    required this.dayOfMonth,
+    required this.active,
+    required this.note,
+  });
+
+  final String id;
+  final String categoryId;
+  final String categoryName;
+  final String categoryIconKey;
+  final String categoryColorHex;
+  final String paymentMethodId;
+  final String paymentMethodName;
+  final String paymentMethodIconKey;
+  final String title;
+  final double amount;
+  final String currency;
+  final int dayOfMonth;
+  final bool active;
+  final String note;
+
+  factory FixedExpenseDto.fromJson(Map<String, dynamic> json) {
+    return FixedExpenseDto(
+      id: json['id'].toString(),
+      categoryId: json['categoryId'].toString(),
+      categoryName: (json['categoryName'] as String? ?? '').trim(),
+      categoryIconKey: (json['categoryIcon'] as String? ?? 'receipt').trim(),
+      categoryColorHex: (json['categoryColor'] as String? ?? '#6B7280').trim(),
+      paymentMethodId: json['paymentMethodId'].toString(),
+      paymentMethodName: (json['paymentMethodName'] as String? ?? '').trim(),
+      paymentMethodIconKey:
+          (json['paymentMethodIcon'] as String? ?? 'wallet').trim(),
+      title: (json['title'] as String? ?? '').trim(),
+      amount: (json['amount'] as num? ?? 0).toDouble(),
+      currency: (json['currency'] as String? ?? 'MYR').toUpperCase(),
+      dayOfMonth: (json['dayOfMonth'] as num? ?? 1).toInt(),
+      active: json['active'] as bool? ?? true,
+      note: (json['note'] as String?) ?? '',
+    );
+  }
+}
+
+class ApplyFixedExpensesDto {
+  const ApplyFixedExpensesDto({
+    required this.yearMonth,
+    required this.appliedCount,
+    required this.createdExpenses,
+  });
+
+  final String yearMonth;
+  final int appliedCount;
+  final List<ExpenseDto> createdExpenses;
+
+  factory ApplyFixedExpensesDto.fromJson(Map<String, dynamic> json) {
+    final rawList = json['createdExpenses'] as List<dynamic>? ?? const [];
+    return ApplyFixedExpensesDto(
+      yearMonth: (json['yearMonth'] as String? ?? '').trim(),
+      appliedCount: (json['appliedCount'] as num? ?? 0).toInt(),
+      createdExpenses: rawList
+          .whereType<Map<String, dynamic>>()
+          .map(ExpenseDto.fromJson)
+          .toList(),
     );
   }
 }
@@ -305,6 +391,7 @@ class GroupDto {
     required this.mode,
     this.inviteCode,
     required this.currency,
+    this.homeCurrency,
     required this.budgetAmount,
     required this.totalSpent,
     required this.remainingAmount,
@@ -324,6 +411,7 @@ class GroupDto {
   final String mode;
   final String? inviteCode;
   final String currency;
+  final String? homeCurrency;
   final double budgetAmount;
   final double totalSpent;
   final double remainingAmount;
@@ -345,6 +433,9 @@ class GroupDto {
       mode: (json['mode'] as String? ?? 'PERSONAL').toUpperCase(),
       inviteCode: json['inviteCode'] as String?,
       currency: (json['currency'] as String? ?? 'MYR').toUpperCase(),
+      homeCurrency: (json['homeCurrency'] as String?)?.trim().isNotEmpty == true
+          ? (json['homeCurrency'] as String).trim().toUpperCase()
+          : null,
       budgetAmount: (json['budgetAmount'] as num? ?? 0).toDouble(),
       totalSpent: (json['totalSpent'] as num? ?? 0).toDouble(),
       remainingAmount: (json['remainingAmount'] as num? ?? 0).toDouble(),
@@ -517,6 +608,8 @@ abstract class FinanceApiClient {
     double? defaultMonthlyRevenue,
     ThemeMode? themeMode,
     String? language,
+    String? spendingWarningMode,
+    double? spendingWarningValue,
   });
 
   Future<MonthlyRevenueDto> getMonthlyRevenue(String yearMonth);
@@ -604,6 +697,7 @@ abstract class FinanceApiClient {
     required String description,
     required String mode,
     required String currency,
+    String? homeCurrency,
     required double budgetAmount,
     DateTime? startDate,
     DateTime? endDate,
@@ -617,6 +711,7 @@ abstract class FinanceApiClient {
     required String description,
     required String mode,
     required String currency,
+    String? homeCurrency,
     required double budgetAmount,
   });
 
@@ -633,6 +728,35 @@ abstract class FinanceApiClient {
     required String to,
     required double amount,
   });
+
+  Future<List<FixedExpenseDto>> listFixedExpenses();
+
+  Future<FixedExpenseDto> createFixedExpense({
+    required String categoryId,
+    required String paymentMethodId,
+    required String title,
+    required double amount,
+    required String currency,
+    required int dayOfMonth,
+    bool active = true,
+    String note = '',
+  });
+
+  Future<FixedExpenseDto> updateFixedExpense({
+    required String id,
+    String? categoryId,
+    String? paymentMethodId,
+    String? title,
+    double? amount,
+    String? currency,
+    int? dayOfMonth,
+    bool? active,
+    String? note,
+  });
+
+  Future<void> deleteFixedExpense(String id);
+
+  Future<ApplyFixedExpensesDto> applyFixedExpenses({String? yearMonth});
 }
 
 // ---------------------------------------------------------------------------
@@ -766,6 +890,8 @@ class DioFinanceApiClient implements FinanceApiClient {
     double? defaultMonthlyRevenue,
     ThemeMode? themeMode,
     String? language,
+    String? spendingWarningMode,
+    double? spendingWarningValue,
   }) =>
       _guard(() async {
         final body = <String, dynamic>{
@@ -776,6 +902,10 @@ class DioFinanceApiClient implements FinanceApiClient {
             'defaultMonthlyRevenue': _roundMoney(defaultMonthlyRevenue),
           if (themeMode != null) 'themeMode': _themeToApi(themeMode),
           'language': ?language,
+          if (spendingWarningMode != null)
+            'spendingWarningMode': spendingWarningMode.toUpperCase(),
+          if (spendingWarningValue != null)
+            'spendingWarningValue': _roundMoney(spendingWarningValue),
         };
         final res =
             await _dio.patch<Map<String, dynamic>>('/users/me', data: body);
@@ -1020,12 +1150,14 @@ class DioFinanceApiClient implements FinanceApiClient {
     required String description,
     required String mode,
     required String currency,
+    String? homeCurrency,
     required double budgetAmount,
     DateTime? startDate,
     DateTime? endDate,
   }) =>
       _guard(() async {
         final trimmedDesc = description.trim();
+        final trimmedHome = homeCurrency?.trim().toUpperCase();
         final res = await _dio.post<Map<String, dynamic>>(
           '/groups',
           data: {
@@ -1033,6 +1165,8 @@ class DioFinanceApiClient implements FinanceApiClient {
             if (trimmedDesc.isNotEmpty) 'description': trimmedDesc,
             'mode': mode,
             'currency': currency.trim().toUpperCase(),
+            if (trimmedHome != null && trimmedHome.isNotEmpty)
+              'homeCurrency': trimmedHome,
             'budgetAmount': _roundMoney(budgetAmount),
             if (startDate != null) 'startDate': _formatDate(startDate),
             if (endDate != null) 'endDate': _formatDate(endDate),
@@ -1057,9 +1191,11 @@ class DioFinanceApiClient implements FinanceApiClient {
     required String description,
     required String mode,
     required String currency,
+    String? homeCurrency,
     required double budgetAmount,
   }) =>
       _guard(() async {
+        final trimmedHome = homeCurrency?.trim().toUpperCase();
         final res = await _dio.patch<Map<String, dynamic>>(
           '/groups/$id',
           data: {
@@ -1067,6 +1203,8 @@ class DioFinanceApiClient implements FinanceApiClient {
             'description': description.trim(),
             'mode': mode,
             'currency': currency.trim().toUpperCase(),
+            if (trimmedHome != null && trimmedHome.isNotEmpty)
+              'homeCurrency': trimmedHome,
             'budgetAmount': _roundMoney(budgetAmount),
           },
         );
@@ -1121,6 +1259,91 @@ class DioFinanceApiClient implements FinanceApiClient {
           },
         );
         return CurrencyConversionDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<List<FixedExpenseDto>> listFixedExpenses() => _guard(() async {
+        final res = await _dio.get<List<dynamic>>('/fixed-expenses');
+        return (res.data ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(FixedExpenseDto.fromJson)
+            .toList();
+      });
+
+  @override
+  Future<FixedExpenseDto> createFixedExpense({
+    required String categoryId,
+    required String paymentMethodId,
+    required String title,
+    required double amount,
+    required String currency,
+    required int dayOfMonth,
+    bool active = true,
+    String note = '',
+  }) =>
+      _guard(() async {
+        final trimmedNote = note.trim();
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/fixed-expenses',
+          data: {
+            'categoryId': categoryId,
+            'paymentMethodId': paymentMethodId,
+            'title': title.trim(),
+            'amount': _roundMoney(amount),
+            'currency': currency.trim().toUpperCase(),
+            'dayOfMonth': dayOfMonth,
+            'active': active,
+            if (trimmedNote.isNotEmpty) 'note': trimmedNote,
+          },
+        );
+        return FixedExpenseDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<FixedExpenseDto> updateFixedExpense({
+    required String id,
+    String? categoryId,
+    String? paymentMethodId,
+    String? title,
+    double? amount,
+    String? currency,
+    int? dayOfMonth,
+    bool? active,
+    String? note,
+  }) =>
+      _guard(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          '/fixed-expenses/$id',
+          data: {
+            'categoryId': ?categoryId,
+            'paymentMethodId': ?paymentMethodId,
+            if (title != null) 'title': title.trim(),
+            if (amount != null) 'amount': _roundMoney(amount),
+            if (currency != null) 'currency': currency.trim().toUpperCase(),
+            'dayOfMonth': ?dayOfMonth,
+            'active': ?active,
+            if (note != null) 'note': note.trim(),
+          },
+        );
+        return FixedExpenseDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<void> deleteFixedExpense(String id) => _guard(() async {
+        await _dio.delete<void>('/fixed-expenses/$id');
+      });
+
+  @override
+  Future<ApplyFixedExpensesDto> applyFixedExpenses({String? yearMonth}) =>
+      _guard(() async {
+        final res = await _dio.post<Map<String, dynamic>>(
+          '/fixed-expenses/apply',
+          queryParameters: {
+            if (yearMonth != null && yearMonth.isNotEmpty)
+              'yearMonth': yearMonth,
+          },
+        );
+        return ApplyFixedExpensesDto.fromJson(res.data!);
       });
 }
 

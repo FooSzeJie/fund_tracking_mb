@@ -141,6 +141,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeNextMonth => '下个月';
 
   @override
+  String get homePickMonthTitle => '选择月份';
+
+  @override
+  String get homePickMonthTooltip => '选择年份与月份';
+
+  @override
+  String get homeJumpToCurrentMonth => '本月';
+
+  @override
+  String get homeBackToCurrentMonth => '回到本月';
+
+  @override
+  String get homeViewingPastMonth => '正在查看历史月份';
+
+  @override
+  String get homeViewingFutureMonth => '正在查看未来月份';
+
+  @override
   String get homePrevPeriod => '上一周期';
 
   @override
@@ -428,6 +446,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fieldStartingBudget => '初始预算金额';
+
+  @override
+  String get groupsSetBudgetTitle => '设置初始预算';
+
+  @override
+  String get groupsSetBudgetOnSubtitle => '追踪剩余预算与使用进度';
+
+  @override
+  String get groupsSetBudgetOffSubtitle => '不设预算上限，仅统计总花费';
+
+  @override
+  String get groupsNoBudgetBadge => '未设预算';
+
+  @override
+  String get groupsBudgetHintOptional => '填 0 或留空表示不设预算';
 
   @override
   String get validationBudgetPositive => '请输入大于 0 的预算';
@@ -1055,5 +1088,197 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pickerSearchPaymentMethodsHint => '搜索支付方式...';
 
   @override
+  String get pickerSelectCurrency => '选择货币';
+
+  @override
+  String get pickerSearchCurrenciesHint => '搜索货币代码或名称...';
+
+  @override
   String get pickerNoMatches => '未找到匹配项';
+
+  @override
+  String get pickerApply => '应用';
+
+  @override
+  String pickerApplyCount(int count) {
+    return '应用 ($count)';
+  }
+
+  @override
+  String get pickerClearAll => '全部（清除）';
+
+  @override
+  String txFilterCategoriesCount(int count) {
+    return '$count 个分类';
+  }
+
+  @override
+  String txFilterPaymentMethodsCount(int count) {
+    return '$count 种支付';
+  }
+
+  @override
+  String listShowingCount(int shown, int total) {
+    return '已显示 $shown / $total 笔';
+  }
+
+  @override
+  String listLoadMore(int count) {
+    return '加载更多 (+$count)';
+  }
+
+  @override
+  String get fieldGroupHomeCurrency => '本位 / 折算货币';
+
+  @override
+  String get groupDetailSearchHint => '搜索群组备注、分类、支付方式...';
+
+  @override
+  String get groupDetailFilteredEmptyTitle => '没有匹配的群组支出';
+
+  @override
+  String get groupDetailFilteredEmptySubtitle => '请尝试切换日期范围、分类或支付方式筛选。';
+
+  @override
+  String get registerEmailExistsError => '该邮箱已被注册，请直接登录或更换其他邮箱。';
+
+  @override
+  String get loginFailedFallback => '登录失败，请检查邮箱和密码。';
+
+  @override
+  String get registerFailedFallback => '注册失败，请稍后重试。';
+
+  @override
+  String get profileSpendingWarning => '月度支出预警';
+
+  @override
+  String get spendingWarningOff => '已关闭';
+
+  @override
+  String spendingWarningPercentSummary(String percent) {
+    return '超过月收入 $percent% 时预警';
+  }
+
+  @override
+  String spendingWarningAmountSummary(String amount) {
+    return '超过 $amount 时预警';
+  }
+
+  @override
+  String get spendingWarningSheetTitle => '月度支出预警设置';
+
+  @override
+  String get spendingWarningSheetSubtitle => '当日常支出超过设定阈值时，首页进度条将变红提醒。';
+
+  @override
+  String get spendingWarningModeOff => '关闭';
+
+  @override
+  String get spendingWarningModePercent => '收入百分比';
+
+  @override
+  String get spendingWarningModeAmount => '固定金额';
+
+  @override
+  String get spendingWarningPercentLabel => '预警百分比 (%)';
+
+  @override
+  String spendingWarningAmountLabel(String currency) {
+    return '预警金额 ($currency)';
+  }
+
+  @override
+  String get validationPercentRange => '请输入 1 到 100 之间的百分比';
+
+  @override
+  String get spendingWarningSavedSnack => '月度支出预警已更新';
+
+  @override
+  String homeWarningBadgePercent(String percent) {
+    return '预警 · 超过 $percent%';
+  }
+
+  @override
+  String homeWarningBadgeAmount(String amount) {
+    return '预警 · 超过 $amount';
+  }
+
+  @override
+  String get fixedExpensesTitle => '固定月度支出';
+
+  @override
+  String profileFixedExpensesSubtitle(int count) {
+    return '$count 项生效中的固定支出';
+  }
+
+  @override
+  String get fixedExpensesSummaryLabel => '生效中的固定月支出总额';
+
+  @override
+  String get fixedExpensesAddTitle => '新增固定支出';
+
+  @override
+  String get fixedExpensesEditTitle => '编辑固定支出';
+
+  @override
+  String get fixedExpensesPresetsLabel => '快捷预设（可选）';
+
+  @override
+  String get fixedPresetRent => '房租';
+
+  @override
+  String get fixedPresetMobile => '手机话费';
+
+  @override
+  String get fixedPresetElectric => '电费';
+
+  @override
+  String get fixedPresetWater => '水费';
+
+  @override
+  String get fixedPresetInternet => '宽带网络';
+
+  @override
+  String get fixedPresetInstallment => '分期付款';
+
+  @override
+  String get fixedExpensesDayOfMonth => '每月扣款日 (1-31)';
+
+  @override
+  String fixedExpensesDayBadge(int day) {
+    return '每月 $day 日';
+  }
+
+  @override
+  String get fixedExpensesActiveToggle => '每月自动记入';
+
+  @override
+  String get fixedExpensesPausedBadge => '已暂停';
+
+  @override
+  String get fixedExpensesEmptyTitle => '暂无固定月度支出';
+
+  @override
+  String get fixedExpensesEmptySubtitle =>
+      '添加房租、话费、水电费或分期等固定账单，每月自动记入日常支出，也可单独修改。';
+
+  @override
+  String get fixedExpensesCreatedSnack => '固定支出已添加并记入本月';
+
+  @override
+  String get fixedExpensesUpdatedSnack => '固定支出已更新';
+
+  @override
+  String get fixedExpensesDeletedSnack => '固定支出已删除（历史记录已保留）';
+
+  @override
+  String fixedExpensesDeleteTitle(String title) {
+    return '删除“$title”？';
+  }
+
+  @override
+  String get fixedExpensesDeleteBody => '删除后将不再于未来月份自动记入，此前已生成的支出记录会保留。';
+
+  @override
+  String get validationDayOfMonth => '请输入 1 到 31 之间的日期';
 }

@@ -293,6 +293,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
   final Map<String, GroupDto> _joinableGroups = {};
   final List<ExpenseDto> _expenses = [];
   final Map<String, MonthlyRevenueDto> _monthlyOverrides = {};
+  final List<FixedExpenseDto> _fixedExpenses = [];
+  final Set<String> _appliedFixedKeys = {};
   int _idCounter = 100;
   int logoutCalls = 0;
   final Map<String, String> _pendingResetCodes = {};
@@ -358,11 +360,11 @@ class FakeFinanceApiClient implements FinanceApiClient {
       paidByDisplayName: _profile.displayName,
       categoryId: cat.id,
       categoryName: cat.name,
-      categoryIconKey: cat.iconKey,
-      categoryColorHex: cat.colorHex,
+      categoryIconKey: cat.iconKey ?? 'receipt',
+      categoryColorHex: cat.colorHex ?? '#6B7280',
       paymentMethodId: pm.id,
       paymentMethodName: pm.name,
-      paymentMethodIconKey: pm.iconKey,
+      paymentMethodIconKey: pm.iconKey ?? 'wallet',
       amount: amount,
       currency: normalizedCur,
       exchangeRate: rate,
@@ -427,9 +429,16 @@ class FakeFinanceApiClient implements FinanceApiClient {
     ThemeMode? themeMode,
     String? language,
   }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail == 'existing@example.com') {
+      throw const ApiException(
+        message: 'An account with this email already exists',
+        statusCode: 409,
+      );
+    }
     _profile = UserProfileDto(
       id: 'user-new-${++_idCounter}',
-      email: email.trim().toLowerCase(),
+      email: normalizedEmail,
       displayName: displayName.trim(),
       baseCurrency: baseCurrency.trim().toUpperCase(),
       defaultMonthlyRevenue: defaultMonthlyRevenue,
@@ -494,7 +503,14 @@ class FakeFinanceApiClient implements FinanceApiClient {
     double? defaultMonthlyRevenue,
     ThemeMode? themeMode,
     String? language,
+    String? spendingWarningMode,
+    double? spendingWarningValue,
   }) async {
+    final nextMode = spendingWarningMode?.toUpperCase() ??
+        _profile.spendingWarningMode;
+    final nextValue = nextMode == 'NONE'
+        ? null
+        : (spendingWarningValue ?? _profile.spendingWarningValue);
     _profile = UserProfileDto(
       id: _profile.id,
       email: _profile.email,
@@ -504,6 +520,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
           defaultMonthlyRevenue ?? _profile.defaultMonthlyRevenue,
       themeMode: themeMode ?? _profile.themeMode,
       language: language ?? _profile.language,
+      spendingWarningMode: nextMode,
+      spendingWarningValue: nextValue,
     );
     return _profile;
   }
@@ -725,8 +743,35 @@ class FakeFinanceApiClient implements FinanceApiClient {
   }
 
   @override
-  Future<List<GroupDto>> listGroups() async =>
-      List<GroupDto>.unmodifiable(_groups);
+  Future<List<GroupDto>> listGroups() async {
+    return List<GroupDto>.unmodifiable(
+      _groups.map((g) {
+        final spent = _expenses
+            .where((e) => e.usageMode == 'GROUP' && e.groupId == g.id)
+            .fold<double>(0.0, (sum, e) => sum + (e.groupAmount ?? e.amount));
+        return GroupDto(
+          id: g.id,
+          name: g.name,
+          description: g.description,
+          mode: g.mode,
+          inviteCode: g.inviteCode,
+          currency: g.currency,
+          homeCurrency: g.homeCurrency,
+          budgetAmount: g.budgetAmount,
+          totalSpent: spent,
+          remainingAmount: g.budgetAmount - spent,
+          startDate: g.startDate,
+          endDate: g.endDate,
+          isArchived: g.isArchived,
+          ownerId: g.ownerId,
+          role: g.role,
+          memberCount: g.memberCount,
+          createdAt: g.createdAt,
+          updatedAt: g.updatedAt,
+        );
+      }),
+    );
+  }
 
   @override
   Future<GroupDto> createGroup({
@@ -734,12 +779,14 @@ class FakeFinanceApiClient implements FinanceApiClient {
     required String description,
     required String mode,
     required String currency,
+    String? homeCurrency,
     required double budgetAmount,
     DateTime? startDate,
     DateTime? endDate,
   }) async {
     final now = DateTime.now();
     final id = 'grp-${++_idCounter}';
+    final normalizedHome = homeCurrency?.trim().toUpperCase();
     final dto = GroupDto(
       id: id,
       name: name.trim(),
@@ -749,6 +796,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
           ? (100000 + (_idCounter * 1234) % 900000).toString()
           : null,
       currency: currency.trim().toUpperCase(),
+      homeCurrency:
+          normalizedHome != null && normalizedHome.isNotEmpty ? normalizedHome : null,
       budgetAmount: budgetAmount,
       totalSpent: 0.0,
       remainingAmount: budgetAmount,
@@ -792,6 +841,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
     required String description,
     required String mode,
     required String currency,
+    String? homeCurrency,
     required double budgetAmount,
   }) async {
     final idx = _groups.indexWhere((g) => g.id == id);
@@ -799,6 +849,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
       throw const ApiException(message: 'Group not found', statusCode: 404);
     }
     final existing = _groups[idx];
+    final normalizedHome = homeCurrency?.trim().toUpperCase();
     final updated = GroupDto(
       id: existing.id,
       name: name.trim(),
@@ -806,6 +857,9 @@ class FakeFinanceApiClient implements FinanceApiClient {
       mode: mode,
       inviteCode: mode == 'SHARED' ? (existing.inviteCode ?? '555123') : null,
       currency: currency.trim().toUpperCase(),
+      homeCurrency: normalizedHome != null && normalizedHome.isNotEmpty
+          ? normalizedHome
+          : existing.homeCurrency,
       budgetAmount: budgetAmount,
       totalSpent: existing.totalSpent,
       remainingAmount: budgetAmount - existing.totalSpent,
@@ -929,6 +983,142 @@ class FakeFinanceApiClient implements FinanceApiClient {
       rate: rate,
       convertedAmount: double.parse((amount * rate).toStringAsFixed(2)),
       updatedAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<List<FixedExpenseDto>> listFixedExpenses() async =>
+      List<FixedExpenseDto>.unmodifiable(_fixedExpenses);
+
+  @override
+  Future<FixedExpenseDto> createFixedExpense({
+    required String categoryId,
+    required String paymentMethodId,
+    required String title,
+    required double amount,
+    required String currency,
+    required int dayOfMonth,
+    bool active = true,
+    String note = '',
+  }) async {
+    final cat = _categories.firstWhere(
+      (c) => c.id == categoryId,
+      orElse: () => _categories.first,
+    );
+    final pm = _paymentMethods.firstWhere(
+      (m) => m.id == paymentMethodId,
+      orElse: () => _paymentMethods.first,
+    );
+    final dto = FixedExpenseDto(
+      id: 'fx-${++_idCounter}',
+      categoryId: cat.id,
+      categoryName: cat.name,
+      categoryIconKey: cat.iconKey ?? 'receipt',
+      categoryColorHex: cat.colorHex ?? '#6B7280',
+      paymentMethodId: pm.id,
+      paymentMethodName: pm.name,
+      paymentMethodIconKey: pm.iconKey ?? 'wallet',
+      title: title.trim(),
+      amount: amount,
+      currency: currency.trim().toUpperCase(),
+      dayOfMonth: dayOfMonth,
+      active: active,
+      note: note.trim(),
+    );
+    _fixedExpenses.insert(0, dto);
+    if (dto.active) {
+      final now = DateTime.now();
+      final ym = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+      await applyFixedExpenses(yearMonth: ym);
+    }
+    return dto;
+  }
+
+  @override
+  Future<FixedExpenseDto> updateFixedExpense({
+    required String id,
+    String? categoryId,
+    String? paymentMethodId,
+    String? title,
+    double? amount,
+    String? currency,
+    int? dayOfMonth,
+    bool? active,
+    String? note,
+  }) async {
+    final idx = _fixedExpenses.indexWhere((f) => f.id == id);
+    if (idx < 0) {
+      throw const ApiException(message: 'Fixed expense not found', statusCode: 404);
+    }
+    final existing = _fixedExpenses[idx];
+    final cat = _categories.firstWhere(
+      (c) => c.id == (categoryId ?? existing.categoryId),
+      orElse: () => _categories.first,
+    );
+    final pm = _paymentMethods.firstWhere(
+      (m) => m.id == (paymentMethodId ?? existing.paymentMethodId),
+      orElse: () => _paymentMethods.first,
+    );
+    final updated = FixedExpenseDto(
+      id: existing.id,
+      categoryId: cat.id,
+      categoryName: cat.name,
+      categoryIconKey: cat.iconKey ?? 'receipt',
+      categoryColorHex: cat.colorHex ?? '#6B7280',
+      paymentMethodId: pm.id,
+      paymentMethodName: pm.name,
+      paymentMethodIconKey: pm.iconKey ?? 'wallet',
+      title: title?.trim() ?? existing.title,
+      amount: amount ?? existing.amount,
+      currency: currency?.trim().toUpperCase() ?? existing.currency,
+      dayOfMonth: dayOfMonth ?? existing.dayOfMonth,
+      active: active ?? existing.active,
+      note: note?.trim() ?? existing.note,
+    );
+    _fixedExpenses[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> deleteFixedExpense(String id) async {
+    _fixedExpenses.removeWhere((f) => f.id == id);
+  }
+
+  @override
+  Future<ApplyFixedExpensesDto> applyFixedExpenses({String? yearMonth}) async {
+    final now = DateTime.now();
+    final ym = (yearMonth != null && yearMonth.isNotEmpty)
+        ? yearMonth
+        : '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final parts = ym.split('-');
+    final year = int.tryParse(parts[0]) ?? now.year;
+    final month = int.tryParse(parts.length > 1 ? parts[1] : '') ?? now.month;
+    final maxDay = DateTime(year, month + 1, 0).day;
+
+    final created = <ExpenseDto>[];
+    for (final item in _fixedExpenses.where((f) => f.active)) {
+      final key = '${item.id}:$ym';
+      if (_appliedFixedKeys.contains(key)) continue;
+      _appliedFixedKeys.add(key);
+      final day = item.dayOfMonth.clamp(1, maxDay);
+      final exp = _makeExpense(
+        id: 'exp-${++_idCounter}',
+        usageMode: 'DAILY',
+        categoryId: item.categoryId,
+        paymentMethodId: item.paymentMethodId,
+        amount: item.amount,
+        currency: item.currency,
+        expenseDate: DateTime(year, month, day),
+        title: item.title,
+        note: item.note,
+      );
+      _expenses.insert(0, exp);
+      created.add(exp);
+    }
+    return ApplyFixedExpensesDto(
+      yearMonth: ym,
+      appliedCount: created.length,
+      createdExpenses: created,
     );
   }
 }

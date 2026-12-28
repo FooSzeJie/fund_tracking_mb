@@ -7,6 +7,7 @@ import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/amount_text.dart';
+import '../../../../core/widgets/app_alert.dart';
 import '../../../../core/widgets/budget_progress_bar.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../widgets/currency_converter_sheet.dart';
@@ -411,13 +412,15 @@ class _TravelGroupCard extends ConsumerWidget {
     final l10n = context.l10n;
 
     final spent = state.spentForGroup(group);
+    final hasBudget = group.budgetAmount > 0;
     final remaining = group.budgetAmount - spent;
-    final isOver = remaining < 0;
-    final pct = group.budgetAmount <= 0
+    final isOver = hasBudget && remaining < 0;
+    final pct = !hasBudget
         ? 0
         : ((spent / group.budgetAmount) * 100).round();
+    final groupHomeCurrency = state.effectiveHomeCurrencyForGroup(group);
     final homeSpent = state.spentForGroupInHomeCurrency(group);
-    final isForeign = group.currency != state.baseCurrency;
+    final isForeign = group.currency != groupHomeCurrency;
     final isShared = group.mode == GroupMode.shared;
     final isHidden = !group.isVisible;
 
@@ -604,73 +607,133 @@ class _TravelGroupCard extends ConsumerWidget {
                 ),
               const SizedBox(height: 16),
 
-              // Hero Remaining Money + % Used / Budget Ratio (wraps cleanly at large text scales)
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isOver
-                              ? l10n.groupsOverBudgetTitle
-                              : l10n.groupsRemainingMoney,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: isOver ? palette.expense : palette.inkMuted,
+              // Hero Remaining Money (budgeted) or Total Spent (open-spending / no budget)
+              if (hasBudget) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isOver
+                                ? l10n.groupsOverBudgetTitle
+                                : l10n.groupsRemainingMoney,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color:
+                                  isOver ? palette.expense : palette.inkMuted,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        AmountText(
-                          amount: remaining,
-                          currency: group.currency,
-                          tone: isOver
-                              ? AmountTone.expense
-                              : AmountTone.neutral,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4,
+                          const SizedBox(height: 2),
+                          AmountText(
+                            amount: remaining,
+                            currency: group.currency,
+                            tone: isOver
+                                ? AmountTone.expense
+                                : AmountTone.neutral,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    Column(
-                      crossAxisAlignment:
-                          MediaQuery.textScalerOf(context).scale(1.0) > 1.25
-                              ? CrossAxisAlignment.start
-                              : CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          l10n.groupsPercentUsed(pct),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: isOver ? palette.expense : palette.inkPrimary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment:
+                            MediaQuery.textScalerOf(context).scale(1.0) > 1.25
+                                ? CrossAxisAlignment.start
+                                : CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            l10n.groupsPercentUsed(pct),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: isOver
+                                  ? palette.expense
+                                  : palette.inkPrimary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${CurrencyFormatter.format(spent, group.currency)} / ${CurrencyFormatter.format(group.budgetAmount, group.currency)}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: palette.inkMuted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                BudgetProgressBar(
+                  spent: spent,
+                  budget: group.budgetAmount,
+                  height: 8,
+                ),
+              ] else ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.groupDetailTotalSpent,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: palette.inkMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          AmountText(
+                            amount: spent,
+                            currency: group.currency,
+                            tone: AmountTone.neutral,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${CurrencyFormatter.format(spent, group.currency)} / ${CurrencyFormatter.format(group.budgetAmount, group.currency)}',
+                        decoration: BoxDecoration(
+                          color: palette.ledgerWell,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: palette.hairline),
+                        ),
+                        child: Text(
+                          l10n.groupsNoBudgetBadge,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: palette.inkMuted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              BudgetProgressBar(
-                spent: spent,
-                budget: group.budgetAmount,
-                height: 8,
-              ),
+              ],
 
               // Home-Currency Equivalent & Invite Code Footer
               if (isForeign || group.inviteCode != null) ...[
@@ -694,7 +757,7 @@ class _TravelGroupCard extends ConsumerWidget {
                                 l10n.groupsHomeSpentLabel(
                                   CurrencyFormatter.format(
                                     homeSpent,
-                                    state.baseCurrency,
+                                    groupHomeCurrency,
                                   ),
                                 ),
                                 maxLines: 1,
@@ -1079,7 +1142,6 @@ class _JoinGroupSheetState extends ConsumerState<_JoinGroupSheet> {
 
   Future<void> _submit() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
 
     setState(() => _submitting = true);
@@ -1088,16 +1150,22 @@ class _JoinGroupSheetState extends ConsumerState<_JoinGroupSheet> {
           .read(financeUiProvider.notifier)
           .joinGroupByInviteCode(_codeController.text);
       if (!mounted) return;
-      Navigator.of(context).pop();
       final msg = switch (result) {
         JoinGroupResult.joined => l10n.joinGroupSuccess,
         JoinGroupResult.alreadyMember => l10n.joinGroupAlreadyMember,
         JoinGroupResult.notFound => l10n.joinGroupNotFound,
       };
-      messenger.showSnackBar(SnackBar(content: Text(msg)));
+      AppAlert.show(
+        context,
+        msg,
+        tone: result == JoinGroupResult.joined
+            ? AppAlertTone.success
+            : AppAlertTone.error,
+      );
+      Navigator.of(context).pop();
     } on ApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

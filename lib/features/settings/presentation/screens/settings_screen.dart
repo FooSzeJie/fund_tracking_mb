@@ -8,6 +8,8 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_alert.dart';
+import '../../../../core/widgets/searchable_currency_picker.dart';
 import '../../../../core/widgets/section_header.dart';
 
 /// Profile & Finance Setup screen (Indigo Pocket Book).
@@ -74,13 +76,10 @@ class SettingsScreen extends ConsumerWidget {
 
     if (result.status == AppUpdateStatus.upToDate) {
       final l10n = context.l10n;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(l10n.settingsUpToDateSnack(result.currentVersion)),
-          ),
-        );
+      AppAlert.success(
+        context,
+        l10n.settingsUpToDateSnack(result.currentVersion),
+      );
     } else if (result.status == AppUpdateStatus.updateAvailable) {
       await _showUpdateAvailableDialog(context, ref, result);
     }
@@ -89,15 +88,47 @@ class SettingsScreen extends ConsumerWidget {
   void _notifyInstallOutcome(BuildContext context, AppUpdateState result) {
     if (result.status == AppUpdateStatus.permissionRequired) {
       final l10n = context.l10n;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(l10n.settingsInstallPermissionSnack),
-            duration: const Duration(seconds: 5),
-          ),
+      AppAlert.show(
+        context,
+        l10n.settingsInstallPermissionSnack,
+        tone: AppAlertTone.info,
+        duration: const Duration(seconds: 5),
+      );
+    }
+  }
+
+  String _warningSummary(BuildContext context, FinanceUiState state) {
+    final l10n = context.l10n;
+    final val = state.spendingWarningValue;
+    if (val == null || val <= 0) return l10n.spendingWarningOff;
+    switch (state.spendingWarningMode) {
+      case SpendingWarningMode.none:
+        return l10n.spendingWarningOff;
+      case SpendingWarningMode.percent:
+        final pctStr = val.toStringAsFixed(val % 1 == 0 ? 0 : 1);
+        return l10n.spendingWarningPercentSummary(pctStr);
+      case SpendingWarningMode.amount:
+        return l10n.spendingWarningAmountSummary(
+          CurrencyFormatter.format(val, state.baseCurrency),
         );
     }
+  }
+
+  Future<void> _showSpendingWarningSheet(
+    BuildContext context,
+    FinanceUiState state,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _SpendingWarningSheet(
+        baseCurrency: state.baseCurrency,
+        currentMode: state.spendingWarningMode,
+        currentValue: state.spendingWarningValue,
+      ),
+    );
   }
 
   Future<void> _showUpdateAvailableDialog(
@@ -323,6 +354,61 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     const Divider(indent: 66),
                     ListTile(
+                      key: const ValueKey('settings_spending_warning_tile'),
+                      onTap: () =>
+                          _showSpendingWarningSheet(context, state),
+                      leading: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: palette.expense.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.warning_amber_rounded,
+                          size: 19,
+                          color: palette.expense,
+                        ),
+                      ),
+                      title: Text(
+                        l10n.profileSpendingWarning,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        _warningSummary(context, state),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                    ),
+                    const Divider(indent: 66),
+                    ListTile(
+                      key: const ValueKey('settings_fixed_expenses_tile'),
+                      onTap: () => context.push('/fixed-expenses'),
+                      leading: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: palette.fx.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.event_repeat_rounded,
+                          size: 19,
+                          color: palette.fx,
+                        ),
+                      ),
+                      title: Text(
+                        l10n.fixedExpensesTitle,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        l10n.profileFixedExpensesSubtitle(
+                          state.fixedExpenses.where((f) => f.active).length,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                    ),
+                    const Divider(indent: 66),
+                    ListTile(
                       onTap: () => context.push('/categories'),
                       leading: Container(
                         width: 38,
@@ -406,35 +492,58 @@ class SettingsScreen extends ConsumerWidget {
                             ),
                           ),
                           Semantics(
-                            label: l10n.settingsBaseCurrency,
-                            child: DropdownButton<String>(
-                              value: state.baseCurrency,
-                              underline: const SizedBox.shrink(),
-                              items: state.availableCurrencies
-                                  .map(
-                                    (code) => DropdownMenuItem(
-                                      value: code,
-                                      child: Text(
-                                        code,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (value) async {
-                                if (value == null) return;
-                                final messenger = ScaffoldMessenger.of(context);
+                            button: true,
+                            label:
+                                '${l10n.settingsBaseCurrency}: ${state.baseCurrency}',
+                            child: InkWell(
+                              key: const ValueKey(
+                                'settings_base_currency_picker',
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () async {
+                                final selected =
+                                    await showSearchableCurrencyPicker(
+                                  context,
+                                  currencies: state.availableCurrencies,
+                                  selectedCurrency: state.baseCurrency,
+                                  title: l10n.settingsBaseCurrency,
+                                );
+                                if (selected == null ||
+                                    selected == state.baseCurrency ||
+                                    !context.mounted) {
+                                  return;
+                                }
                                 try {
-                                  await notifier.setBaseCurrency(value);
+                                  await notifier.setBaseCurrency(selected);
                                 } on ApiException catch (e) {
                                   if (!context.mounted) return;
-                                  messenger.showSnackBar(
-                                    SnackBar(content: Text(e.message)),
-                                  );
+                                  AppAlert.error(context, e.message);
                                 }
                               },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      state.baseCurrency,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 20,
+                                      color: palette.inkMuted,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -502,18 +611,34 @@ class SettingsScreen extends ConsumerWidget {
                           SizedBox(
                             width: double.infinity,
                             child: SegmentedButton<ThemeMode>(
+                              showSelectedIcon: false,
                               segments: [
                                 ButtonSegment(
                                   value: ThemeMode.system,
-                                  label: Text(l10n.themeSystem),
+                                  label: Text(
+                                    l10n.themeSystem,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                                 ButtonSegment(
                                   value: ThemeMode.light,
-                                  label: Text(l10n.themeLight),
+                                  label: Text(
+                                    l10n.themeLight,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                                 ButtonSegment(
                                   value: ThemeMode.dark,
-                                  label: Text(l10n.themeDark),
+                                  label: Text(
+                                    l10n.themeDark,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ],
                               selected: {state.themeMode},
@@ -869,7 +994,6 @@ class _EditDefaultRevenueSheetState
 
   Future<void> _submit() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
 
     setState(() => _submitting = true);
@@ -878,13 +1002,11 @@ class _EditDefaultRevenueSheetState
             double.parse(_controller.text.trim()),
           );
       if (!mounted) return;
+      AppAlert.success(context, l10n.profileDefaultRevenueSaved);
       Navigator.of(context).pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.profileDefaultRevenueSaved)),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -960,6 +1082,216 @@ class _EditDefaultRevenueSheetState
               ),
               const SizedBox(height: 18),
               FilledButton(
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.commonSave),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SpendingWarningSheet extends ConsumerStatefulWidget {
+  const _SpendingWarningSheet({
+    required this.baseCurrency,
+    required this.currentMode,
+    required this.currentValue,
+  });
+
+  final String baseCurrency;
+  final SpendingWarningMode currentMode;
+  final double? currentValue;
+
+  @override
+  ConsumerState<_SpendingWarningSheet> createState() =>
+      _SpendingWarningSheetState();
+}
+
+class _SpendingWarningSheetState extends ConsumerState<_SpendingWarningSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _valueController = TextEditingController();
+  late SpendingWarningMode _mode;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = widget.currentMode;
+    if (widget.currentValue != null && widget.currentValue! > 0) {
+      _valueController.text = _mode == SpendingWarningMode.percent
+          ? widget.currentValue!
+              .toStringAsFixed(widget.currentValue! % 1 == 0 ? 0 : 1)
+          : widget.currentValue!.toStringAsFixed(2);
+    } else if (_mode == SpendingWarningMode.percent) {
+      _valueController.text = '80';
+    }
+  }
+
+  @override
+  void dispose() {
+    _valueController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    if (_mode != SpendingWarningMode.none &&
+        !_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final l10n = context.l10n;
+    final parsed = _mode == SpendingWarningMode.none
+        ? null
+        : double.parse(_valueController.text.trim());
+
+    setState(() => _submitting = true);
+    try {
+      await ref.read(financeUiProvider.notifier).setSpendingWarning(
+            mode: _mode,
+            value: parsed,
+          );
+      if (!mounted) return;
+      AppAlert.success(context, l10n.spendingWarningSavedSnack);
+      Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      AppAlert.error(context, e.message);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = context.palette;
+    final l10n = context.l10n;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 22),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: palette.hairline,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.spendingWarningSheetTitle,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                    tooltip: l10n.commonClose,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.spendingWarningSheetSubtitle,
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 14),
+              SegmentedButton<SpendingWarningMode>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: SpendingWarningMode.none,
+                    label: Text(
+                      l10n.spendingWarningModeOff,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: SpendingWarningMode.percent,
+                    label: Text(
+                      l10n.spendingWarningModePercent,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: SpendingWarningMode.amount,
+                    label: Text(
+                      l10n.spendingWarningModeAmount,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                selected: {_mode},
+                onSelectionChanged: (sel) {
+                  setState(() {
+                    _mode = sel.first;
+                    if (_mode == SpendingWarningMode.percent &&
+                        _valueController.text.trim().isEmpty) {
+                      _valueController.text = '80';
+                    }
+                  });
+                },
+              ),
+              if (_mode != SpendingWarningMode.none) ...[
+                const SizedBox(height: 14),
+                TextFormField(
+                  key: const ValueKey('spending_warning_value_field'),
+                  controller: _valueController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                  decoration: InputDecoration(
+                    labelText: _mode == SpendingWarningMode.percent
+                        ? l10n.spendingWarningPercentLabel
+                        : l10n.spendingWarningAmountLabel(widget.baseCurrency),
+                  ),
+                  validator: (v) {
+                    final parsed = double.tryParse((v ?? '').trim());
+                    if (_mode == SpendingWarningMode.percent) {
+                      if (parsed == null || parsed <= 0 || parsed > 100) {
+                        return l10n.validationPercentRange;
+                      }
+                      return null;
+                    }
+                    if (parsed == null || parsed <= 0) {
+                      return l10n.validationAmountPositive;
+                    }
+                    return null;
+                  },
+                ),
+              ],
+              const SizedBox(height: 18),
+              FilledButton(
+                key: const ValueKey('spending_warning_save_btn'),
                 onPressed: _submitting ? null : _submit,
                 child: _submitting
                     ? const SizedBox(

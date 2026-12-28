@@ -12,16 +12,19 @@ class AllocationStrip extends StatelessWidget {
     required this.totalSpending,
     required this.breakdown,
     this.height = 8,
+    this.isWarningTriggered = false,
   });
 
   final double revenue;
   final double totalSpending;
   final List<CategoryBreakdownEntry> breakdown;
   final double height;
+  final bool isWarningTriggered;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
     final denom = revenue > totalSpending ? revenue : totalSpending;
     final saved = (revenue - totalSpending).clamp(0.0, double.infinity);
 
@@ -35,33 +38,63 @@ class AllocationStrip extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(height / 2),
         child: Container(
+          key: ValueKey(
+            isWarningTriggered
+                ? 'allocation_strip_warning_red'
+                : 'allocation_strip_normal',
+          ),
           height: height,
           width: double.infinity,
           color: trackColor,
           child: denom <= 0
               ? const SizedBox.shrink()
-              : Row(
-                  children: [
-                    for (var i = 0; i < breakdown.length; i++) ...[
-                      if (breakdown[i].totalAmount > 0)
-                        Expanded(
-                          flex: (breakdown[i].totalAmount / denom * 1000)
-                              .round()
-                              .clamp(12, 1000),
-                          child: Container(
-                            color: breakdown[i].category.color,
+              : isWarningTriggered
+                  ? Row(
+                      children: [
+                        if (totalSpending > 0)
+                          Expanded(
+                            flex: (totalSpending / denom * 1000)
+                                .round()
+                                .clamp(20, 1000),
+                            child: Container(color: palette.expense),
                           ),
-                        ),
-                      if (i < breakdown.length - 1 || saved > 0)
-                        const SizedBox(width: 1.5),
-                    ],
-                    if (saved > 0)
-                      Expanded(
-                        flex: (saved / denom * 1000).round().clamp(16, 1000),
-                        child: Container(color: savedColor),
-                      ),
-                  ],
-                ),
+                        if (saved > 0) ...[
+                          const SizedBox(width: 1.5),
+                          Expanded(
+                            flex: (saved / denom * 1000)
+                                .round()
+                                .clamp(16, 1000),
+                            child: Container(
+                              color: palette.expense.withValues(alpha: 0.28),
+                            ),
+                          ),
+                        ],
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        for (var i = 0; i < breakdown.length; i++) ...[
+                          if (breakdown[i].totalAmount > 0)
+                            Expanded(
+                              flex: (breakdown[i].totalAmount / denom * 1000)
+                                  .round()
+                                  .clamp(12, 1000),
+                              child: Container(
+                                color: breakdown[i].category.color,
+                              ),
+                            ),
+                          if (i < breakdown.length - 1 || saved > 0)
+                            const SizedBox(width: 1.5),
+                        ],
+                        if (saved > 0)
+                          Expanded(
+                            flex: (saved / denom * 1000)
+                                .round()
+                                .clamp(16, 1000),
+                            child: Container(color: savedColor),
+                          ),
+                      ],
+                    ),
         ),
       ),
     );

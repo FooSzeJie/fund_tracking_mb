@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Personal Finance Tracking';
+  String get appTitle => 'Personal Finance';
 
   @override
   String get navHome => 'Home';
@@ -139,6 +139,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeNextMonth => 'Next month';
+
+  @override
+  String get homePickMonthTitle => 'Select Month';
+
+  @override
+  String get homePickMonthTooltip => 'Choose month and year';
+
+  @override
+  String get homeJumpToCurrentMonth => 'Current';
+
+  @override
+  String get homeBackToCurrentMonth => 'Back to Current Month';
+
+  @override
+  String get homeViewingPastMonth => 'Viewing past month';
+
+  @override
+  String get homeViewingFutureMonth => 'Viewing future month';
 
   @override
   String get homePrevPeriod => 'Previous period';
@@ -438,6 +456,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fieldStartingBudget => 'Starting Budget';
+
+  @override
+  String get groupsSetBudgetTitle => 'Set a starting budget';
+
+  @override
+  String get groupsSetBudgetOnSubtitle =>
+      'Track remaining money and budget progress';
+
+  @override
+  String get groupsSetBudgetOffSubtitle =>
+      'No budget limit — track total spending only';
+
+  @override
+  String get groupsNoBudgetBadge => 'No budget';
+
+  @override
+  String get groupsBudgetHintOptional => '0 for no budget';
 
   @override
   String get validationBudgetPositive => 'Enter budget > 0';
@@ -1095,5 +1130,205 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pickerSearchPaymentMethodsHint => 'Search payment methods...';
 
   @override
+  String get pickerSelectCurrency => 'Select Currency';
+
+  @override
+  String get pickerSearchCurrenciesHint => 'Search currency code or name...';
+
+  @override
   String get pickerNoMatches => 'No matching options found';
+
+  @override
+  String get pickerApply => 'Apply';
+
+  @override
+  String pickerApplyCount(int count) {
+    return 'Apply ($count)';
+  }
+
+  @override
+  String get pickerClearAll => 'All (Clear)';
+
+  @override
+  String txFilterCategoriesCount(int count) {
+    return '$count Categories';
+  }
+
+  @override
+  String txFilterPaymentMethodsCount(int count) {
+    return '$count Payments';
+  }
+
+  @override
+  String listShowingCount(int shown, int total) {
+    return 'Showing $shown of $total';
+  }
+
+  @override
+  String listLoadMore(int count) {
+    return 'Load more (+$count)';
+  }
+
+  @override
+  String get fieldGroupHomeCurrency => 'Home / Compare Currency';
+
+  @override
+  String get groupDetailSearchHint =>
+      'Search group notes, categories, payments...';
+
+  @override
+  String get groupDetailFilteredEmptyTitle => 'No matching group expenses';
+
+  @override
+  String get groupDetailFilteredEmptySubtitle =>
+      'Try a different date range, category, or payment filter.';
+
+  @override
+  String get registerEmailExistsError =>
+      'An account with this email already exists. Try signing in instead.';
+
+  @override
+  String get loginFailedFallback =>
+      'Sign in failed. Please check your email and password.';
+
+  @override
+  String get registerFailedFallback => 'Registration failed. Please try again.';
+
+  @override
+  String get profileSpendingWarning => 'Spending Warning Alert';
+
+  @override
+  String get spendingWarningOff => 'Off';
+
+  @override
+  String spendingWarningPercentSummary(String percent) {
+    return 'Alert above $percent% of monthly revenue';
+  }
+
+  @override
+  String spendingWarningAmountSummary(String amount) {
+    return 'Alert above $amount';
+  }
+
+  @override
+  String get spendingWarningSheetTitle => 'Monthly Spending Warning';
+
+  @override
+  String get spendingWarningSheetSubtitle =>
+      'Turn the Home progress bar red when daily spending exceeds your chosen limit.';
+
+  @override
+  String get spendingWarningModeOff => 'Off';
+
+  @override
+  String get spendingWarningModePercent => '% of Revenue';
+
+  @override
+  String get spendingWarningModeAmount => 'Fixed Amount';
+
+  @override
+  String get spendingWarningPercentLabel => 'Warning Percentage (%)';
+
+  @override
+  String spendingWarningAmountLabel(String currency) {
+    return 'Warning Amount ($currency)';
+  }
+
+  @override
+  String get validationPercentRange => 'Enter a percentage between 1 and 100';
+
+  @override
+  String get spendingWarningSavedSnack => 'Spending warning alert updated';
+
+  @override
+  String homeWarningBadgePercent(String percent) {
+    return 'Warning · >$percent%';
+  }
+
+  @override
+  String homeWarningBadgeAmount(String amount) {
+    return 'Warning · >$amount';
+  }
+
+  @override
+  String get fixedExpensesTitle => 'Fixed Monthly Spending';
+
+  @override
+  String profileFixedExpensesSubtitle(int count) {
+    return '$count active monthly items';
+  }
+
+  @override
+  String get fixedExpensesSummaryLabel => 'Active Monthly Fixed Total';
+
+  @override
+  String get fixedExpensesAddTitle => 'Add Fixed Spending';
+
+  @override
+  String get fixedExpensesEditTitle => 'Edit Fixed Spending';
+
+  @override
+  String get fixedExpensesPresetsLabel => 'Quick Presets (optional)';
+
+  @override
+  String get fixedPresetRent => 'Rent';
+
+  @override
+  String get fixedPresetMobile => 'Mobile Fee';
+
+  @override
+  String get fixedPresetElectric => 'Electric Bill';
+
+  @override
+  String get fixedPresetWater => 'Water Bill';
+
+  @override
+  String get fixedPresetInternet => 'Internet';
+
+  @override
+  String get fixedPresetInstallment => 'Installment';
+
+  @override
+  String get fixedExpensesDayOfMonth => 'Billing Day (1-31)';
+
+  @override
+  String fixedExpensesDayBadge(int day) {
+    return 'Day $day monthly';
+  }
+
+  @override
+  String get fixedExpensesActiveToggle => 'Auto-add every month';
+
+  @override
+  String get fixedExpensesPausedBadge => 'Paused';
+
+  @override
+  String get fixedExpensesEmptyTitle => 'No fixed monthly spending yet';
+
+  @override
+  String get fixedExpensesEmptySubtitle =>
+      'Add recurring bills like rent, mobile, electric, water, or installments to auto-record every month.';
+
+  @override
+  String get fixedExpensesCreatedSnack =>
+      'Fixed spending added and applied to this month';
+
+  @override
+  String get fixedExpensesUpdatedSnack => 'Fixed spending updated';
+
+  @override
+  String get fixedExpensesDeletedSnack =>
+      'Fixed spending removed (past records kept)';
+
+  @override
+  String fixedExpensesDeleteTitle(String title) {
+    return 'Delete \"$title\"?';
+  }
+
+  @override
+  String get fixedExpensesDeleteBody =>
+      'This stops future monthly auto-entries. Expenses already recorded in past months will stay intact.';
+
+  @override
+  String get validationDayOfMonth => 'Enter a day between 1 and 31';
 }

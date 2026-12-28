@@ -6,6 +6,7 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_alert.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({
@@ -65,16 +66,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       context.go('/home');
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Sign in failed. Please try again.')),
-        );
+      AppAlert.error(context, context.l10n.loginFailedFallback);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

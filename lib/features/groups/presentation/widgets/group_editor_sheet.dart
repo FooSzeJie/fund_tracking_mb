@@ -5,6 +5,8 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_alert.dart';
+import '../../../../core/widgets/searchable_currency_picker.dart';
 
 /// Opens the Travel / Event Group Create or Edit bottom sheet on the root navigator
 /// so it renders cleanly above the bottom navigation bar and floating action button.
@@ -63,16 +65,15 @@ Future<bool> confirmAndDeleteGroup(
 
   if (confirmed != true || !context.mounted) return false;
 
-  final messenger = ScaffoldMessenger.of(context);
   try {
     await ref.read(financeUiProvider.notifier).deleteGroup(group.id);
     if (context.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.groupsDeletedSnack)));
+      AppAlert.success(context, l10n.groupsDeletedSnack);
     }
     return true;
   } on ApiException catch (e) {
     if (context.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     }
     return false;
   }
@@ -100,6 +101,8 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
 
   late GroupMode _mode;
   late String _currency;
+  late String _homeCurrency;
+  late bool _hasBudget;
   bool _submitting = false;
 
   bool get _isEditing => widget.existing != null;
@@ -107,18 +110,26 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
   @override
   void initState() {
     super.initState();
+    final state = ref.read(financeUiProvider);
     final existing = widget.existing;
     if (existing != null) {
       _nameController.text = existing.name;
       _descController.text = existing.description;
-      _budgetController.text = existing.currency == 'JPY'
-          ? existing.budgetAmount.toStringAsFixed(0)
-          : existing.budgetAmount.toStringAsFixed(2);
+      _hasBudget = existing.budgetAmount > 0;
+      if (_hasBudget) {
+        _budgetController.text =
+            CurrencyFormatter.isZeroDecimal(existing.currency)
+                ? existing.budgetAmount.toStringAsFixed(0)
+                : existing.budgetAmount.toStringAsFixed(2);
+      }
       _mode = existing.mode;
       _currency = existing.currency;
+      _homeCurrency = state.effectiveHomeCurrencyForGroup(existing);
     } else {
       _mode = GroupMode.personal;
-      _currency = ref.read(financeUiProvider).baseCurrency;
+      _currency = state.baseCurrency;
+      _homeCurrency = state.baseCurrency;
+      _hasBudget = true;
     }
   }
 
@@ -133,9 +144,10 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
   Future<void> _submit() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
     final notifier = ref.read(financeUiProvider.notifier);
-    final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    final budget = double.parse(_budgetController.text.trim());
+    final rawBudget = _budgetController.text.trim();
+    final budget =
+        (!_hasBudget || rawBudget.isEmpty) ? 0.0 : double.parse(rawBudget);
 
     setState(() => _submitting = true);
     try {
@@ -146,28 +158,28 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
           description: _descController.text,
           mode: _mode,
           currency: _currency,
+          homeCurrency: _homeCurrency,
           budgetAmount: budget,
         );
         if (!mounted) return;
+        AppAlert.success(context, l10n.groupsUpdatedSnack);
         Navigator.of(context).pop();
-        messenger
-            .showSnackBar(SnackBar(content: Text(l10n.groupsUpdatedSnack)));
       } else {
         await notifier.addGroup(
           name: _nameController.text,
           description: _descController.text,
           mode: _mode,
           currency: _currency,
+          homeCurrency: _homeCurrency,
           budgetAmount: budget,
         );
         if (!mounted) return;
+        AppAlert.success(context, l10n.groupsCreatedSnack);
         Navigator.of(context).pop();
-        messenger
-            .showSnackBar(SnackBar(content: Text(l10n.groupsCreatedSnack)));
       }
     } on ApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -264,59 +276,93 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
                 ),
               ),
               const SizedBox(height: 12),
+              Material(
+                color: palette.ledgerWell,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: palette.hairline),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: SwitchListTile(
+                  key: const ValueKey('group_set_budget_switch'),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 2,
+                  ),
+                  value: _hasBudget,
+                  onChanged: _submitting
+                      ? null
+                      : (enabled) {
+                          setState(() {
+                            _hasBudget = enabled;
+                            if (!enabled) {
+                              _budgetController.clear();
+                            }
+                          });
+                        },
+                  title: Text(
+                    l10n.groupsSetBudgetTitle,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    _hasBudget
+                        ? l10n.groupsSetBudgetOnSubtitle
+                        : l10n.groupsSetBudgetOffSubtitle,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextFormField(
-                      controller: _budgetController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: l10n.fieldStartingBudget,
-                        hintText: '5000',
+                  if (_hasBudget) ...[
+                    Expanded(
+                      flex: 3,
+                      child: TextFormField(
+                        controller: _budgetController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: l10n.fieldStartingBudget,
+                          hintText: l10n.groupsBudgetHintOptional,
+                        ),
+                        validator: (v) {
+                          final raw = (v ?? '').trim();
+                          if (raw.isEmpty) return null;
+                          final parsed = double.tryParse(raw);
+                          if (parsed == null || parsed < 0) {
+                            return l10n.validationNonNegativeAmount;
+                          }
+                          return null;
+                        },
                       ),
-                      validator: (v) {
-                        final parsed = double.tryParse((v ?? '').trim());
-                        if (parsed == null || parsed <= 0) {
-                          return l10n.validationBudgetPositive;
-                        }
-                        return null;
-                      },
                     ),
-                  ),
-                  const SizedBox(width: 10),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
-                    flex: 2,
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _currency,
-                      decoration: InputDecoration(
-                        labelText: l10n.commonCurrency,
-                      ),
-                      items: CurrencyFormatter.mergeCurrencies(
-                        ref.watch(financeUiProvider).availableCurrencies,
-                        ensureIncluded: [_currency],
-                      )
-                          .map(
-                            (c) => DropdownMenuItem(
-                              value: c,
-                              child: Text(
-                                c,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setState(() => _currency = v);
-                      },
+                    flex: _hasBudget ? 2 : 1,
+                    child: SearchableCurrencyField(
+                      key: const ValueKey('group_currency_field'),
+                      label: l10n.commonCurrency,
+                      value: _currency,
+                      currencies:
+                          ref.watch(financeUiProvider).availableCurrencies,
+                      onChanged: (v) => setState(() => _currency = v),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              SearchableCurrencyField(
+                key: const ValueKey('group_home_currency_field'),
+                label: l10n.fieldGroupHomeCurrency,
+                value: _homeCurrency,
+                currencies: ref.watch(financeUiProvider).availableCurrencies,
+                onChanged: (v) => setState(() => _homeCurrency = v),
               ),
               const SizedBox(height: 18),
               FilledButton(

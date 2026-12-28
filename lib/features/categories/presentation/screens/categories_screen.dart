@@ -4,6 +4,7 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_alert.dart';
 import '../../../../core/widgets/section_header.dart';
 
 /// Spending Categories management screen: read-only System Defaults + full
@@ -142,23 +143,18 @@ class CategoriesScreen extends ConsumerWidget {
                               ),
                               IconButton(
                                 onPressed: () async {
-                                  final messenger =
-                                      ScaffoldMessenger.of(context);
                                   try {
                                     await ref
                                         .read(financeUiProvider.notifier)
                                         .deleteCategory(customCats[i].id);
                                     if (!context.mounted) return;
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text(l10n.categoriesDeletedSnack),
-                                      ),
+                                    AppAlert.success(
+                                      context,
+                                      l10n.categoriesDeletedSnack,
                                     );
                                   } on ApiException catch (e) {
                                     if (!context.mounted) return;
-                                    messenger.showSnackBar(
-                                      SnackBar(content: Text(e.message)),
-                                    );
+                                    AppAlert.error(context, e.message);
                                   }
                                 },
                                 icon: Icon(
@@ -261,7 +257,6 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
 
   Future<void> _submit() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final notifier = ref.read(financeUiProvider.notifier);
 
@@ -282,13 +277,11 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
         );
       }
       if (!mounted) return;
+      AppAlert.success(context, l10n.categoriesSavedSnack);
       Navigator.of(context).pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.categoriesSavedSnack)),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

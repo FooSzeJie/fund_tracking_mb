@@ -98,7 +98,7 @@ abstract class AppLocalizations {
   /// Application title
   ///
   /// In en, this message translates to:
-  /// **'Personal Finance Tracking'**
+  /// **'Personal Finance'**
   String get appTitle;
 
   /// No description provided for @navHome.
@@ -352,6 +352,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next month'**
   String get homeNextMonth;
+
+  /// No description provided for @homePickMonthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Month'**
+  String get homePickMonthTitle;
+
+  /// No description provided for @homePickMonthTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose month and year'**
+  String get homePickMonthTooltip;
+
+  /// No description provided for @homeJumpToCurrentMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get homeJumpToCurrentMonth;
+
+  /// No description provided for @homeBackToCurrentMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Current Month'**
+  String get homeBackToCurrentMonth;
+
+  /// No description provided for @homeViewingPastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewing past month'**
+  String get homeViewingPastMonth;
+
+  /// No description provided for @homeViewingFutureMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewing future month'**
+  String get homeViewingFutureMonth;
 
   /// No description provided for @homePrevPeriod.
   ///
@@ -874,6 +910,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Starting Budget'**
   String get fieldStartingBudget;
+
+  /// No description provided for @groupsSetBudgetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a starting budget'**
+  String get groupsSetBudgetTitle;
+
+  /// No description provided for @groupsSetBudgetOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track remaining money and budget progress'**
+  String get groupsSetBudgetOnSubtitle;
+
+  /// No description provided for @groupsSetBudgetOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No budget limit — track total spending only'**
+  String get groupsSetBudgetOffSubtitle;
+
+  /// No description provided for @groupsNoBudgetBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'No budget'**
+  String get groupsNoBudgetBadge;
+
+  /// No description provided for @groupsBudgetHintOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'0 for no budget'**
+  String get groupsBudgetHintOptional;
 
   /// No description provided for @validationBudgetPositive.
   ///
@@ -2003,11 +2069,341 @@ abstract class AppLocalizations {
   /// **'Search payment methods...'**
   String get pickerSearchPaymentMethodsHint;
 
+  /// No description provided for @pickerSelectCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Currency'**
+  String get pickerSelectCurrency;
+
+  /// No description provided for @pickerSearchCurrenciesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search currency code or name...'**
+  String get pickerSearchCurrenciesHint;
+
   /// No description provided for @pickerNoMatches.
   ///
   /// In en, this message translates to:
   /// **'No matching options found'**
   String get pickerNoMatches;
+
+  /// No description provided for @pickerApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get pickerApply;
+
+  /// No description provided for @pickerApplyCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply ({count})'**
+  String pickerApplyCount(int count);
+
+  /// No description provided for @pickerClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All (Clear)'**
+  String get pickerClearAll;
+
+  /// No description provided for @txFilterCategoriesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Categories'**
+  String txFilterCategoriesCount(int count);
+
+  /// No description provided for @txFilterPaymentMethodsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Payments'**
+  String txFilterPaymentMethodsCount(int count);
+
+  /// No description provided for @listShowingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {shown} of {total}'**
+  String listShowingCount(int shown, int total);
+
+  /// No description provided for @listLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more (+{count})'**
+  String listLoadMore(int count);
+
+  /// No description provided for @fieldGroupHomeCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Home / Compare Currency'**
+  String get fieldGroupHomeCurrency;
+
+  /// No description provided for @groupDetailSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search group notes, categories, payments...'**
+  String get groupDetailSearchHint;
+
+  /// No description provided for @groupDetailFilteredEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching group expenses'**
+  String get groupDetailFilteredEmptyTitle;
+
+  /// No description provided for @groupDetailFilteredEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different date range, category, or payment filter.'**
+  String get groupDetailFilteredEmptySubtitle;
+
+  /// No description provided for @registerEmailExistsError.
+  ///
+  /// In en, this message translates to:
+  /// **'An account with this email already exists. Try signing in instead.'**
+  String get registerEmailExistsError;
+
+  /// No description provided for @loginFailedFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in failed. Please check your email and password.'**
+  String get loginFailedFallback;
+
+  /// No description provided for @registerFailedFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration failed. Please try again.'**
+  String get registerFailedFallback;
+
+  /// No description provided for @profileSpendingWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending Warning Alert'**
+  String get profileSpendingWarning;
+
+  /// No description provided for @spendingWarningOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get spendingWarningOff;
+
+  /// No description provided for @spendingWarningPercentSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Alert above {percent}% of monthly revenue'**
+  String spendingWarningPercentSummary(String percent);
+
+  /// No description provided for @spendingWarningAmountSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Alert above {amount}'**
+  String spendingWarningAmountSummary(String amount);
+
+  /// No description provided for @spendingWarningSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Spending Warning'**
+  String get spendingWarningSheetTitle;
+
+  /// No description provided for @spendingWarningSheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the Home progress bar red when daily spending exceeds your chosen limit.'**
+  String get spendingWarningSheetSubtitle;
+
+  /// No description provided for @spendingWarningModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get spendingWarningModeOff;
+
+  /// No description provided for @spendingWarningModePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'% of Revenue'**
+  String get spendingWarningModePercent;
+
+  /// No description provided for @spendingWarningModeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed Amount'**
+  String get spendingWarningModeAmount;
+
+  /// No description provided for @spendingWarningPercentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning Percentage (%)'**
+  String get spendingWarningPercentLabel;
+
+  /// No description provided for @spendingWarningAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning Amount ({currency})'**
+  String spendingWarningAmountLabel(String currency);
+
+  /// No description provided for @validationPercentRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a percentage between 1 and 100'**
+  String get validationPercentRange;
+
+  /// No description provided for @spendingWarningSavedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending warning alert updated'**
+  String get spendingWarningSavedSnack;
+
+  /// No description provided for @homeWarningBadgePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning · >{percent}%'**
+  String homeWarningBadgePercent(String percent);
+
+  /// No description provided for @homeWarningBadgeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning · >{amount}'**
+  String homeWarningBadgeAmount(String amount);
+
+  /// No description provided for @fixedExpensesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed Monthly Spending'**
+  String get fixedExpensesTitle;
+
+  /// No description provided for @profileFixedExpensesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active monthly items'**
+  String profileFixedExpensesSubtitle(int count);
+
+  /// No description provided for @fixedExpensesSummaryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Monthly Fixed Total'**
+  String get fixedExpensesSummaryLabel;
+
+  /// No description provided for @fixedExpensesAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Fixed Spending'**
+  String get fixedExpensesAddTitle;
+
+  /// No description provided for @fixedExpensesEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Fixed Spending'**
+  String get fixedExpensesEditTitle;
+
+  /// No description provided for @fixedExpensesPresetsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Presets (optional)'**
+  String get fixedExpensesPresetsLabel;
+
+  /// No description provided for @fixedPresetRent.
+  ///
+  /// In en, this message translates to:
+  /// **'Rent'**
+  String get fixedPresetRent;
+
+  /// No description provided for @fixedPresetMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile Fee'**
+  String get fixedPresetMobile;
+
+  /// No description provided for @fixedPresetElectric.
+  ///
+  /// In en, this message translates to:
+  /// **'Electric Bill'**
+  String get fixedPresetElectric;
+
+  /// No description provided for @fixedPresetWater.
+  ///
+  /// In en, this message translates to:
+  /// **'Water Bill'**
+  String get fixedPresetWater;
+
+  /// No description provided for @fixedPresetInternet.
+  ///
+  /// In en, this message translates to:
+  /// **'Internet'**
+  String get fixedPresetInternet;
+
+  /// No description provided for @fixedPresetInstallment.
+  ///
+  /// In en, this message translates to:
+  /// **'Installment'**
+  String get fixedPresetInstallment;
+
+  /// No description provided for @fixedExpensesDayOfMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing Day (1-31)'**
+  String get fixedExpensesDayOfMonth;
+
+  /// No description provided for @fixedExpensesDayBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day} monthly'**
+  String fixedExpensesDayBadge(int day);
+
+  /// No description provided for @fixedExpensesActiveToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-add every month'**
+  String get fixedExpensesActiveToggle;
+
+  /// No description provided for @fixedExpensesPausedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get fixedExpensesPausedBadge;
+
+  /// No description provided for @fixedExpensesEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No fixed monthly spending yet'**
+  String get fixedExpensesEmptyTitle;
+
+  /// No description provided for @fixedExpensesEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add recurring bills like rent, mobile, electric, water, or installments to auto-record every month.'**
+  String get fixedExpensesEmptySubtitle;
+
+  /// No description provided for @fixedExpensesCreatedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed spending added and applied to this month'**
+  String get fixedExpensesCreatedSnack;
+
+  /// No description provided for @fixedExpensesUpdatedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed spending updated'**
+  String get fixedExpensesUpdatedSnack;
+
+  /// No description provided for @fixedExpensesDeletedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed spending removed (past records kept)'**
+  String get fixedExpensesDeletedSnack;
+
+  /// No description provided for @fixedExpensesDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{title}\"?'**
+  String fixedExpensesDeleteTitle(String title);
+
+  /// No description provided for @fixedExpensesDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This stops future monthly auto-entries. Expenses already recorded in past months will stay intact.'**
+  String get fixedExpensesDeleteBody;
+
+  /// No description provided for @validationDayOfMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a day between 1 and 31'**
+  String get validationDayOfMonth;
 }
 
 class _AppLocalizationsDelegate

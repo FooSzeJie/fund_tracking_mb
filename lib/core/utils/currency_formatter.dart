@@ -24,12 +24,47 @@ abstract final class CurrencyFormatter {
     'INR': '₹',
   };
 
+  static const Map<String, String> _names = {
+    'MYR': 'Malaysian Ringgit',
+    'USD': 'US Dollar',
+    'SGD': 'Singapore Dollar',
+    'JPY': 'Japanese Yen',
+    'EUR': 'Euro',
+    'GBP': 'British Pound',
+    'THB': 'Thai Baht',
+    'AUD': 'Australian Dollar',
+    'CNY': 'Chinese Yuan',
+    'HKD': 'Hong Kong Dollar',
+    'IDR': 'Indonesian Rupiah',
+    'KRW': 'South Korean Won',
+    'TWD': 'New Taiwan Dollar',
+    'VND': 'Vietnamese Dong',
+    'PHP': 'Philippine Peso',
+    'CAD': 'Canadian Dollar',
+    'NZD': 'New Zealand Dollar',
+    'CHF': 'Swiss Franc',
+    'INR': 'Indian Rupee',
+  };
+
+  static String symbolFor(String currency) {
+    final code = currency.trim().toUpperCase();
+    return (_symbols[code] ?? code).trim();
+  }
+
+  static String nameFor(String currency) {
+    final code = currency.trim().toUpperCase();
+    return _names[code] ?? code;
+  }
+
   static const Set<String> _zeroDecimalCurrencies = {
     'JPY',
     'KRW',
     'VND',
     'IDR',
   };
+
+  static bool isZeroDecimal(String currency) =>
+      _zeroDecimalCurrencies.contains(currency.trim().toUpperCase());
 
   static const List<String> supportedCurrencies = [
     'MYR',
