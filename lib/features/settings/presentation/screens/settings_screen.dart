@@ -8,6 +8,8 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_alert.dart';
+import '../../../../core/widgets/searchable_currency_picker.dart';
 import '../../../../core/widgets/section_header.dart';
 
 /// Profile & Finance Setup screen (Indigo Pocket Book).
@@ -74,13 +76,10 @@ class SettingsScreen extends ConsumerWidget {
 
     if (result.status == AppUpdateStatus.upToDate) {
       final l10n = context.l10n;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(l10n.settingsUpToDateSnack(result.currentVersion)),
-          ),
-        );
+      AppAlert.success(
+        context,
+        l10n.settingsUpToDateSnack(result.currentVersion),
+      );
     } else if (result.status == AppUpdateStatus.updateAvailable) {
       await _showUpdateAvailableDialog(context, ref, result);
     }
@@ -89,14 +88,12 @@ class SettingsScreen extends ConsumerWidget {
   void _notifyInstallOutcome(BuildContext context, AppUpdateState result) {
     if (result.status == AppUpdateStatus.permissionRequired) {
       final l10n = context.l10n;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(l10n.settingsInstallPermissionSnack),
-            duration: const Duration(seconds: 5),
-          ),
-        );
+      AppAlert.show(
+        context,
+        l10n.settingsInstallPermissionSnack,
+        tone: AppAlertTone.info,
+        duration: const Duration(seconds: 5),
+      );
     }
   }
 
@@ -406,35 +403,58 @@ class SettingsScreen extends ConsumerWidget {
                             ),
                           ),
                           Semantics(
-                            label: l10n.settingsBaseCurrency,
-                            child: DropdownButton<String>(
-                              value: state.baseCurrency,
-                              underline: const SizedBox.shrink(),
-                              items: state.availableCurrencies
-                                  .map(
-                                    (code) => DropdownMenuItem(
-                                      value: code,
-                                      child: Text(
-                                        code,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (value) async {
-                                if (value == null) return;
-                                final messenger = ScaffoldMessenger.of(context);
+                            button: true,
+                            label:
+                                '${l10n.settingsBaseCurrency}: ${state.baseCurrency}',
+                            child: InkWell(
+                              key: const ValueKey(
+                                'settings_base_currency_picker',
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () async {
+                                final selected =
+                                    await showSearchableCurrencyPicker(
+                                  context,
+                                  currencies: state.availableCurrencies,
+                                  selectedCurrency: state.baseCurrency,
+                                  title: l10n.settingsBaseCurrency,
+                                );
+                                if (selected == null ||
+                                    selected == state.baseCurrency ||
+                                    !context.mounted) {
+                                  return;
+                                }
                                 try {
-                                  await notifier.setBaseCurrency(value);
+                                  await notifier.setBaseCurrency(selected);
                                 } on ApiException catch (e) {
                                   if (!context.mounted) return;
-                                  messenger.showSnackBar(
-                                    SnackBar(content: Text(e.message)),
-                                  );
+                                  AppAlert.error(context, e.message);
                                 }
                               },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      state.baseCurrency,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 20,
+                                      color: palette.inkMuted,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -502,18 +522,34 @@ class SettingsScreen extends ConsumerWidget {
                           SizedBox(
                             width: double.infinity,
                             child: SegmentedButton<ThemeMode>(
+                              showSelectedIcon: false,
                               segments: [
                                 ButtonSegment(
                                   value: ThemeMode.system,
-                                  label: Text(l10n.themeSystem),
+                                  label: Text(
+                                    l10n.themeSystem,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                                 ButtonSegment(
                                   value: ThemeMode.light,
-                                  label: Text(l10n.themeLight),
+                                  label: Text(
+                                    l10n.themeLight,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                                 ButtonSegment(
                                   value: ThemeMode.dark,
-                                  label: Text(l10n.themeDark),
+                                  label: Text(
+                                    l10n.themeDark,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ],
                               selected: {state.themeMode},
@@ -869,7 +905,6 @@ class _EditDefaultRevenueSheetState
 
   Future<void> _submit() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
 
     setState(() => _submitting = true);
@@ -878,13 +913,11 @@ class _EditDefaultRevenueSheetState
             double.parse(_controller.text.trim()),
           );
       if (!mounted) return;
+      AppAlert.success(context, l10n.profileDefaultRevenueSaved);
       Navigator.of(context).pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.profileDefaultRevenueSaved)),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

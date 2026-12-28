@@ -5,6 +5,8 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_alert.dart';
+import '../../../../core/widgets/searchable_currency_picker.dart';
 import '../../../../core/widgets/searchable_option_picker.dart';
 
 /// Opens the Quick Add / Edit Expense bottom sheet.
@@ -207,19 +209,16 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
     );
 
     if (confirmed == true && mounted) {
-      final messenger = ScaffoldMessenger.of(context);
       setState(() => _submitting = true);
       try {
         await ref.read(financeUiProvider.notifier).deleteExpense(existing.id);
         if (!mounted) return;
+        AppAlert.success(context, l10n.txDeletedSnack);
         Navigator.of(context).pop();
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.txDeletedSnack)),
-        );
         widget.onDeleted?.call();
       } on ApiException catch (e) {
         if (!mounted) return;
-        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        AppAlert.error(context, e.message);
       } finally {
         if (mounted) setState(() => _submitting = false);
       }
@@ -232,9 +231,7 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
     final state = ref.read(financeUiProvider);
 
     if (_scope == ExpenseScope.group && _groupId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.snackSelectGroupFirst)),
-      );
+      AppAlert.error(context, l10n.snackSelectGroupFirst);
       return;
     }
 
@@ -250,10 +247,9 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                 : '');
 
     if (effectiveCategoryId.isEmpty || effectivePaymentMethodId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Categories and payment methods are still loading.'),
-        ),
+      AppAlert.info(
+        context,
+        'Categories and payment methods are still loading.',
       );
       return;
     }
@@ -298,26 +294,19 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
       }
 
       if (mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _isEditing ? l10n.snackExpenseUpdated : l10n.snackExpenseSaved,
-            ),
-          ),
+        AppAlert.success(
+          context,
+          _isEditing ? l10n.snackExpenseUpdated : l10n.snackExpenseSaved,
         );
+        Navigator.of(context).pop();
       }
     } on ApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        AppAlert.error(context, e.message);
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to save expense.')),
-        );
+        AppAlert.error(context, 'Failed to save expense.');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -529,30 +518,11 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     flex: 2,
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _currency,
-                      decoration: InputDecoration(
-                        labelText: l10n.commonCurrency,
-                      ),
-                      items: CurrencyFormatter.mergeCurrencies(
-                        state.availableCurrencies,
-                        ensureIncluded: [_currency],
-                      )
-                          .map(
-                            (code) => DropdownMenuItem(
-                              value: code,
-                              child: Text(
-                                code,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
+                    child: SearchableCurrencyField(
+                      label: l10n.commonCurrency,
+                      value: _currency,
+                      currencies: state.availableCurrencies,
                       onChanged: (value) {
-                        if (value == null) return;
                         setState(() {
                           _currency = value;
                           _syncRateField(state.baseCurrency);

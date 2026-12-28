@@ -7,6 +7,7 @@ import '../../../../core/network/finance_api_service.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/searchable_currency_picker.dart';
 
 /// Quick Travel Currency Converter modal sheet used inside Travel Groups and Group Detail.
 Future<void> showCurrencyConverterSheet(
@@ -162,24 +163,11 @@ class _CurrencyConverterSheetState
             Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: _from,
-                    decoration: InputDecoration(labelText: l10n.converterFrom),
-                    items: availableCurrencies
-                        .map(
-                          (c) => DropdownMenuItem(
-                            value: c,
-                            child: Text(
-                              c,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        )
-                        .toList(),
+                  child: SearchableCurrencyField(
+                    label: l10n.converterFrom,
+                    value: _from,
+                    currencies: availableCurrencies,
                     onChanged: (v) {
-                      if (v == null) return;
                       setState(() {
                         _from = v;
                         _syncRate();
@@ -196,24 +184,11 @@ class _CurrencyConverterSheetState
                   ),
                 ),
                 Expanded(
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: _to,
-                    decoration: InputDecoration(labelText: l10n.converterTo),
-                    items: availableCurrencies
-                        .map(
-                          (c) => DropdownMenuItem(
-                            value: c,
-                            child: Text(
-                              c,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        )
-                        .toList(),
+                  child: SearchableCurrencyField(
+                    label: l10n.converterTo,
+                    value: _to,
+                    currencies: availableCurrencies,
                     onChanged: (v) {
-                      if (v == null) return;
                       setState(() {
                         _to = v;
                         _syncRate();
