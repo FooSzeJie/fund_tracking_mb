@@ -101,6 +101,7 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
 
   late GroupMode _mode;
   late String _currency;
+  late String _homeCurrency;
   late bool _hasBudget;
   bool _submitting = false;
 
@@ -109,6 +110,7 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
   @override
   void initState() {
     super.initState();
+    final state = ref.read(financeUiProvider);
     final existing = widget.existing;
     if (existing != null) {
       _nameController.text = existing.name;
@@ -122,9 +124,11 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
       }
       _mode = existing.mode;
       _currency = existing.currency;
+      _homeCurrency = state.effectiveHomeCurrencyForGroup(existing);
     } else {
       _mode = GroupMode.personal;
-      _currency = ref.read(financeUiProvider).baseCurrency;
+      _currency = state.baseCurrency;
+      _homeCurrency = state.baseCurrency;
       _hasBudget = true;
     }
   }
@@ -154,6 +158,7 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
           description: _descController.text,
           mode: _mode,
           currency: _currency,
+          homeCurrency: _homeCurrency,
           budgetAmount: budget,
         );
         if (!mounted) return;
@@ -165,6 +170,7 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
           description: _descController.text,
           mode: _mode,
           currency: _currency,
+          homeCurrency: _homeCurrency,
           budgetAmount: budget,
         );
         if (!mounted) return;
@@ -340,6 +346,7 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
                   Expanded(
                     flex: _hasBudget ? 2 : 1,
                     child: SearchableCurrencyField(
+                      key: const ValueKey('group_currency_field'),
                       label: l10n.commonCurrency,
                       value: _currency,
                       currencies:
@@ -348,6 +355,14 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              SearchableCurrencyField(
+                key: const ValueKey('group_home_currency_field'),
+                label: l10n.fieldGroupHomeCurrency,
+                value: _homeCurrency,
+                currencies: ref.watch(financeUiProvider).availableCurrencies,
+                onChanged: (v) => setState(() => _homeCurrency = v),
               ),
               const SizedBox(height: 18),
               FilledButton(

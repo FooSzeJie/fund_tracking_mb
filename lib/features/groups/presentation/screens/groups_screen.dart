@@ -418,8 +418,9 @@ class _TravelGroupCard extends ConsumerWidget {
     final pct = !hasBudget
         ? 0
         : ((spent / group.budgetAmount) * 100).round();
+    final groupHomeCurrency = state.effectiveHomeCurrencyForGroup(group);
     final homeSpent = state.spentForGroupInHomeCurrency(group);
-    final isForeign = group.currency != state.baseCurrency;
+    final isForeign = group.currency != groupHomeCurrency;
     final isShared = group.mode == GroupMode.shared;
     final isHidden = !group.isVisible;
 
@@ -756,7 +757,7 @@ class _TravelGroupCard extends ConsumerWidget {
                                 l10n.groupsHomeSpentLabel(
                                   CurrencyFormatter.format(
                                     homeSpent,
-                                    state.baseCurrency,
+                                    groupHomeCurrency,
                                   ),
                                 ),
                                 maxLines: 1,
