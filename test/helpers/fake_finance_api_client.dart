@@ -427,9 +427,16 @@ class FakeFinanceApiClient implements FinanceApiClient {
     ThemeMode? themeMode,
     String? language,
   }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail == 'existing@example.com') {
+      throw const ApiException(
+        message: 'An account with this email already exists',
+        statusCode: 409,
+      );
+    }
     _profile = UserProfileDto(
       id: 'user-new-${++_idCounter}',
-      email: email.trim().toLowerCase(),
+      email: normalizedEmail,
       displayName: displayName.trim(),
       baseCurrency: baseCurrency.trim().toUpperCase(),
       defaultMonthlyRevenue: defaultMonthlyRevenue,

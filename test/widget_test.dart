@@ -1399,4 +1399,98 @@ void main() {
     expect(find.text('Zero Input Trip'), findsOneWidget);
     expect(find.text('No budget'), findsOneWidget);
   });
+
+  testWidgets(
+      'Home month picker, Back to Current Month pill, searchable currency picker, and duplicate register alert work',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    // 1) Duplicate email registration shows inline + top alert message
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          financeApiClientProvider.overrideWithValue(
+            FakeFinanceApiClient(seeded: false),
+          ),
+          authSessionStorageProvider.overrideWithValue(
+            InMemoryAuthSessionStorage(),
+          ),
+        ],
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Full Name'),
+      'Jayden',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'existing@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'secret123',
+    );
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('already exists'),
+      findsWidgets,
+    );
+
+    // 2) Authenticated Home month highlight + quick picker + searchable currency picker in Profile
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: authenticatedTestOverrides(),
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Shift back a month -> shows past-month highlight & Current jump button
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Viewing past month'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home_back_to_current_month_btn')),
+      findsOneWidget,
+    );
+
+    // Open Month & Year Picker and jump back to Current Month
+    await tester.tap(find.byKey(const ValueKey('home_month_picker_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Select Month'), findsOneWidget);
+    await tester.tap(find.text('Back to Current Month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Viewing past month'), findsNothing);
+
+    // Profile -> Searchable Base Currency picker
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('settings_base_currency_picker')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Search currency code or name...'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Japanese');
+    await tester.pumpAndSettle();
+    expect(find.text('JPY · Japanese Yen'), findsOneWidget);
+    await tester.tap(find.text('JPY · Japanese Yen'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('settings_base_currency_picker')),
+        matching: find.text('JPY'),
+      ),
+      findsOneWidget,
+    );
+  });
 }
