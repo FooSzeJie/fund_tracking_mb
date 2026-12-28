@@ -771,36 +771,107 @@ class _IndigoMonthlyHeader extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
 
-                  // Signature Move: Live Revenue Allocation Strip
-                  SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 2,
-                      children: [
-                        Text(
-                          l10n.homeAllocationLabel,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: palette.headerOnSurfaceMuted,
+                  // Signature Move: Live Revenue Allocation Strip (turns red on spending warning)
+                  Builder(
+                    builder: (context) {
+                      final isWarning = state.isSpendingWarningTriggered;
+                      String? warningText;
+                      if (isWarning && state.spendingWarningValue != null) {
+                        if (state.spendingWarningMode ==
+                            SpendingWarningMode.percent) {
+                          final pctStr = state.spendingWarningValue!
+                              .toStringAsFixed(
+                                state.spendingWarningValue! % 1 == 0 ? 0 : 1,
+                              );
+                          warningText = l10n.homeWarningBadgePercent(pctStr);
+                        } else if (state.spendingWarningMode ==
+                            SpendingWarningMode.amount) {
+                          warningText = l10n.homeWarningBadgeAmount(
+                            CurrencyFormatter.format(
+                              state.spendingWarningValue!,
+                              state.baseCurrency,
+                            ),
+                          );
+                        }
+                      }
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  l10n.homeAllocationLabel,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: palette.headerOnSurfaceMuted,
+                                  ),
+                                ),
+                                if (warningText != null)
+                                  Container(
+                                    key: const ValueKey(
+                                      'home_spending_warning_badge',
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: palette.headerExpensePillBg,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.warning_amber_rounded,
+                                          size: 13,
+                                          color: palette.headerExpensePillText,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          warningText,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color:
+                                                palette.headerExpensePillText,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    '${l10n.homeAllocationSpent(spentPct.toString())} · ${l10n.homeSavedRate(savedRateStr)}',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: palette.headerOnSurfaceMuted,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                        Text(
-                          '${l10n.homeAllocationSpent(spentPct.toString())} · ${l10n.homeSavedRate(savedRateStr)}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: palette.headerOnSurfaceMuted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                          const SizedBox(height: 6),
+                          AllocationStrip(
+                            revenue: state.monthlyRevenue,
+                            totalSpending: state.monthlyDailySpending,
+                            breakdown: breakdown,
+                            isWarningTriggered: isWarning,
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  AllocationStrip(
-                    revenue: state.monthlyRevenue,
-                    totalSpending: state.monthlyDailySpending,
-                    breakdown: breakdown,
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),

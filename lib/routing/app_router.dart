@@ -5,6 +5,7 @@ import '../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/register_screen.dart';
 import '../features/categories/presentation/screens/categories_screen.dart';
+import '../features/fixed_expenses/presentation/screens/fixed_expenses_screen.dart';
 import '../features/groups/presentation/screens/group_detail_screen.dart';
 import '../features/groups/presentation/screens/groups_screen.dart';
 import '../features/home/presentation/screens/home_screen.dart';
@@ -69,6 +70,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/payment-methods',
         builder: (context, state) => const PaymentMethodsScreen(),
+      ),
+      GoRoute(
+        path: '/fixed-expenses',
+        builder: (context, state) => const FixedExpensesScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
