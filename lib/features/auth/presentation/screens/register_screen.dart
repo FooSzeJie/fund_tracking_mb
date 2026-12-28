@@ -6,7 +6,8 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_alert.dart';
+import '../../../../core/widgets/searchable_currency_picker.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -24,6 +25,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   String _baseCurrency = 'MYR';
   bool _obscurePassword = true;
   bool _submitting = false;
+  String? _emailConflictError;
 
   @override
   void dispose() {
@@ -35,6 +37,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _handleRegister() async {
+    if (_emailConflictError != null) {
+      setState(() => _emailConflictError = null);
+    }
     if (!_formKey.currentState!.validate() || _submitting) return;
     setState(() => _submitting = true);
     try {
@@ -50,18 +55,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       context.go('/home');
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      if (e.isConflict) {
+        final msg = context.l10n.registerEmailExistsError;
+        setState(() => _emailConflictError = msg);
+        AppAlert.error(context, msg);
+      } else {
+        AppAlert.error(context, e.message);
+      }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Registration failed. Please try again.'),
-          ),
-        );
+      AppAlert.error(context, context.l10n.registerFailedFallback);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -157,9 +160,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 controller: _emailController,
                                 keyboardType: TextInputType.emailAddress,
                                 textInputAction: TextInputAction.next,
+                                onChanged: (_) {
+                                  if (_emailConflictError != null) {
+                                    setState(() => _emailConflictError = null);
+                                  }
+                                },
                                 decoration: InputDecoration(
                                   labelText: l10n.fieldEmail,
                                   prefixIcon: const Icon(Icons.email_outlined),
+                                  errorText: _emailConflictError,
                                 ),
                                 validator: (value) {
                                   final v = (value ?? '').trim();
@@ -205,35 +214,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 children: [
                                   Expanded(
                                     flex: 2,
-                                    child: DropdownButtonFormField<String>(
-                                      isExpanded: true,
-                                      initialValue: _baseCurrency,
-                                      decoration: InputDecoration(
-                                        labelText: l10n.commonCurrency,
+                                    child: SearchableCurrencyField(
+                                      label: l10n.commonCurrency,
+                                      value: _baseCurrency,
+                                      currencies: ref
+                                          .watch(financeUiProvider)
+                                          .availableCurrencies,
+                                      onChanged: (value) => setState(
+                                        () => _baseCurrency = value,
                                       ),
-                                      items: CurrencyFormatter.mergeCurrencies(
-                                        ref
-                                            .watch(financeUiProvider)
-                                            .availableCurrencies,
-                                        ensureIncluded: [_baseCurrency],
-                                      )
-                                          .map(
-                                            (code) => DropdownMenuItem(
-                                              value: code,
-                                              child: Text(
-                                                code,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                      onChanged: (value) {
-                                        if (value != null) {
-                                          setState(() => _baseCurrency = value);
-                                        }
-                                      },
                                     ),
                                   ),
                                   const SizedBox(width: 10),

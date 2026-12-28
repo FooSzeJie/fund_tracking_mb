@@ -771,7 +771,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     );
 
     await _persistPreferences();
-    await refreshAllData();
+    unawaited(refreshAllData());
   }
 
   // ---------------------------------------------------------------------------
@@ -830,6 +830,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     state = state.copyWith(isSyncing: true, clearSyncError: true);
     try {
       final selectedMonthKey = state.selectedMonthKey;
+      final initialBaseCurrency = state.baseCurrency;
       final (
         profile,
         categories,
@@ -837,6 +838,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         groupDtos,
         dailyExpenses,
         monthRevenue,
+        initialRatesDto,
       ) = await (
         _api.getMe(),
         _api.listCategories(),
@@ -844,29 +846,43 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         _api.listGroups(),
         _fetchAllExpenses(usageMode: 'DAILY'),
         _api.getMonthlyRevenue(selectedMonthKey),
+        _api
+            .getExchangeRates(base: initialBaseCurrency)
+            .then<ExchangeRatesDto?>((v) => v)
+            .catchError((_) => null),
       ).wait;
 
-      ExchangeRatesDto? ratesDto;
-      try {
-        ratesDto = await _api.getExchangeRates(base: profile.baseCurrency);
-      } catch (_) {
-        // Non-fatal if currency is outside baseline FX table.
-      }
+      final needRebaseRates =
+          initialRatesDto == null || profile.baseCurrency != initialBaseCurrency;
 
-      // Fetch expenses and settlements (for shared groups) in parallel.
-      final groupExpensesList = await Future.wait(
-        groupDtos.map((g) => _fetchAllExpenses(groupId: g.id)),
-      );
-      final groupSettlementsList = await Future.wait(
-        groupDtos.map((g) async {
-          if (g.mode != 'SHARED') return null;
-          try {
-            return await _api.getGroupSettlements(g.id);
-          } catch (_) {
-            return null;
-          }
-        }),
-      );
+      // Fetch group expenses (only for groups with spending), shared settlements,
+      // and rebased FX rates (if needed) all in a single parallel batch.
+      final (groupExpensesList, groupSettlementsList, rebasedRatesDto) = await (
+        Future.wait(
+          groupDtos.map((g) async {
+            if (g.totalSpent <= 0) return const <ExpenseDto>[];
+            return _fetchAllExpenses(groupId: g.id);
+          }),
+        ),
+        Future.wait(
+          groupDtos.map((g) async {
+            if (g.mode != 'SHARED') return null;
+            try {
+              return await _api.getGroupSettlements(g.id);
+            } catch (_) {
+              return null;
+            }
+          }),
+        ),
+        needRebaseRates
+            ? _api
+                .getExchangeRates(base: profile.baseCurrency)
+                .then<ExchangeRatesDto?>((v) => v)
+                .catchError((_) => null)
+            : Future<ExchangeRatesDto?>.value(initialRatesDto),
+      ).wait;
+
+      final ratesDto = rebasedRatesDto ?? initialRatesDto;
 
       final mappedGroups = <TravelGroup>[];
       for (var i = 0; i < groupDtos.length; i++) {
@@ -1129,10 +1145,36 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
 
   Future<void> setDefaultMonthlyRevenue(double amount) async {
     final safeAmount = amount < 0 ? 0.0 : amount;
+    final previousDefault = state.defaultMonthlyRevenue;
+    final now = DateTime.now();
+    final currentMonthKey = FinanceUiState.yearMonthKey(
+      DateTime(now.year, now.month, 1),
+    );
+
     if (state.isAuthenticated) {
       final updated = await _api.updateMe(defaultMonthlyRevenue: safeAmount);
+      final updatedRevenues =
+          Map<String, MonthlyRevenueEntry>.from(state.monthlyRevenues);
+      if (previousDefault != updated.defaultMonthlyRevenue) {
+        // Preserve already-known past months locally at the previous default
+        // and invalidate cached past-month fetches so server snapshots load cleanly.
+        for (final exp in state.expenses) {
+          if (exp.scope != ExpenseScope.daily) continue;
+          final key = FinanceUiState.yearMonthKey(exp.date);
+          if (key.compareTo(currentMonthKey) < 0 &&
+              !updatedRevenues.containsKey(key)) {
+            updatedRevenues[key] = MonthlyRevenueEntry(
+              yearMonth: key,
+              amount: previousDefault,
+            );
+          }
+        }
+        _loadedRevenueMonths
+            .removeWhere((monthKey) => monthKey.compareTo(currentMonthKey) < 0);
+      }
       state = state.copyWith(
         defaultMonthlyRevenue: updated.defaultMonthlyRevenue,
+        monthlyRevenues: updatedRevenues,
       );
     } else {
       state = state.copyWith(defaultMonthlyRevenue: safeAmount);
@@ -1174,9 +1216,15 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
 
   void shiftMonth(int monthDelta) {
     final current = state.selectedMonth;
-    final nextMonth = DateTime(current.year, current.month + monthDelta, 1);
-    state = state.copyWith(selectedMonth: nextMonth);
-    unawaited(_loadMonthlyRevenueIfNeeded(FinanceUiState.yearMonthKey(nextMonth)));
+    selectMonth(DateTime(current.year, current.month + monthDelta, 1));
+  }
+
+  void selectMonth(DateTime targetMonth) {
+    final normalized = DateTime(targetMonth.year, targetMonth.month, 1);
+    state = state.copyWith(selectedMonth: normalized);
+    unawaited(
+      _loadMonthlyRevenueIfNeeded(FinanceUiState.yearMonthKey(normalized)),
+    );
   }
 
   // ---------------------------------------------------------------------------
