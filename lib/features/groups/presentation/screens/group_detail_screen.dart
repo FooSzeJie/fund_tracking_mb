@@ -17,7 +17,7 @@ import '../../../transactions/presentation/widgets/quick_add_transaction_sheet.d
 import '../widgets/currency_converter_sheet.dart';
 import '../widgets/group_editor_sheet.dart';
 
-enum _GroupPeriodMode { all, day, week, month, customRange }
+enum _GroupPeriodMode { day, week, month, customRange }
 
 /// Travel / Event Group Detail screen with committed indigo budget header,
 /// custom home-currency FX summary, 6-digit Invitation Number sharing, member
@@ -38,21 +38,35 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
   final _scrollController = ScrollController();
   Set<String> _selectedCategoryIds = {};
   Set<String> _selectedPaymentMethodIds = {};
-  _GroupPeriodMode _periodMode = _GroupPeriodMode.all;
+  _GroupPeriodMode _periodMode = _GroupPeriodMode.day;
   late DateTime _anchorDate;
   late DateTime _rangeStart;
   late DateTime _rangeEnd;
   int _visibleCount = _pageSize;
   int _latestTotalCount = 0;
 
+  DateTime _defaultAnchorDate() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final existing =
+        ref.read(financeUiProvider).expensesForGroup(widget.groupId);
+    final hasToday = existing.any(
+      (e) =>
+          e.date.year == today.year &&
+          e.date.month == today.month &&
+          e.date.day == today.day,
+    );
+    if (hasToday || existing.isEmpty) return today;
+    final latest = existing.first.date;
+    return DateTime(latest.year, latest.month, latest.day);
+  }
+
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    _anchorDate = today;
-    _rangeStart = DateTime(today.year, today.month, 1);
-    _rangeEnd = today;
+    _anchorDate = _defaultAnchorDate();
+    _rangeStart = DateTime(_anchorDate.year, _anchorDate.month, 1);
+    _rangeEnd = _anchorDate;
     _scrollController.addListener(_onScroll);
   }
 
@@ -75,24 +89,21 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
   }
 
   void _resetFilters() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final anchor = _defaultAnchorDate();
     _searchController.clear();
     setState(() {
       _selectedCategoryIds = {};
       _selectedPaymentMethodIds = {};
-      _periodMode = _GroupPeriodMode.all;
-      _anchorDate = today;
-      _rangeStart = DateTime(today.year, today.month, 1);
-      _rangeEnd = today;
+      _periodMode = _GroupPeriodMode.day;
+      _anchorDate = anchor;
+      _rangeStart = DateTime(anchor.year, anchor.month, 1);
+      _rangeEnd = anchor;
       _visibleCount = _pageSize;
     });
   }
 
-  (DateTime, DateTime)? _activeDateBounds() {
+  (DateTime, DateTime) _activeDateBounds() {
     switch (_periodMode) {
-      case _GroupPeriodMode.all:
-        return null;
       case _GroupPeriodMode.day:
         return (_anchorDate, _anchorDate);
       case _GroupPeriodMode.week:
@@ -111,23 +122,25 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     }
   }
 
-  String _activePeriodLabel(String localeTag) {
+  String _activePeriodLabel(BuildContext context, String localeTag) {
     final bounds = _activeDateBounds();
-    if (bounds == null) return '';
+    final l10n = context.l10n;
     switch (_periodMode) {
-      case _GroupPeriodMode.all:
-        return '';
       case _GroupPeriodMode.day:
-        return CurrencyFormatter.formatShortDate(bounds.$1, locale: localeTag);
+        return CurrencyFormatter.formatDayHeader(
+          bounds.$1,
+          locale: localeTag,
+          todayLabel: l10n.commonToday,
+          yesterdayLabel: l10n.commonYesterday,
+        );
       case _GroupPeriodMode.week:
+      case _GroupPeriodMode.month:
       case _GroupPeriodMode.customRange:
         return CurrencyFormatter.formatDateRange(
           bounds.$1,
           bounds.$2,
           locale: localeTag,
         );
-      case _GroupPeriodMode.month:
-        return CurrencyFormatter.formatMonth(_anchorDate, locale: localeTag);
     }
   }
 
@@ -135,8 +148,6 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     setState(() {
       _visibleCount = _pageSize;
       switch (_periodMode) {
-        case _GroupPeriodMode.all:
-          break;
         case _GroupPeriodMode.day:
           final next = _anchorDate.add(Duration(days: delta));
           _anchorDate = DateTime(next.year, next.month, next.day);
@@ -146,7 +157,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
         case _GroupPeriodMode.month:
           _anchorDate = DateTime(_anchorDate.year, _anchorDate.month + delta, 1);
         case _GroupPeriodMode.customRange:
-          final bounds = _activeDateBounds()!;
+          final bounds = _activeDateBounds();
           final spanDays = bounds.$2.difference(bounds.$1).inDays + 1;
           _rangeStart = bounds.$1.add(Duration(days: delta * spanDays));
           _rangeEnd = bounds.$2.add(Duration(days: delta * spanDays));
@@ -158,8 +169,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     if (forceRange || _periodMode == _GroupPeriodMode.customRange) {
       final bounds = _activeDateBounds();
       final initial = DateTimeRange(
-        start: bounds?.$1 ?? _rangeStart,
-        end: bounds?.$2 ?? _rangeEnd,
+        start: bounds.$1,
+        end: bounds.$2,
       );
       final picked = await showDateRangePicker(
         context: context,
@@ -284,17 +295,20 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
 
     final query = _searchController.text.trim().toLowerCase();
     final dateBounds = _activeDateBounds();
+    final defaultAnchor = _defaultAnchorDate();
+    final isNonDefaultPeriod = _periodMode != _GroupPeriodMode.day ||
+        _anchorDate.year != defaultAnchor.year ||
+        _anchorDate.month != defaultAnchor.month ||
+        _anchorDate.day != defaultAnchor.day;
     final hasActiveFilters = _selectedCategoryIds.isNotEmpty ||
         _selectedPaymentMethodIds.isNotEmpty ||
-        dateBounds != null ||
+        isNonDefaultPeriod ||
         query.isNotEmpty;
 
     final filteredExpenses = allGroupExpenses.where((e) {
-      if (dateBounds != null) {
-        final d = DateTime(e.date.year, e.date.month, e.date.day);
-        if (d.isBefore(dateBounds.$1) || d.isAfter(dateBounds.$2)) {
-          return false;
-        }
+      final d = DateTime(e.date.year, e.date.month, e.date.day);
+      if (d.isBefore(dateBounds.$1) || d.isAfter(dateBounds.$2)) {
+        return false;
       }
       if (_selectedCategoryIds.isNotEmpty &&
           !_selectedCategoryIds.contains(e.categoryId)) {
@@ -998,13 +1012,12 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                           ),
                           const SizedBox(height: 8),
 
-                          // Period filter chips: All, Day, Week, Month, Range
+                          // Period filter chips: Day (default), Week, Month, Range
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: [
                                 for (final item in [
-                                  (_GroupPeriodMode.all, l10n.txFilterAll),
                                   (_GroupPeriodMode.day, l10n.periodDay),
                                   (_GroupPeriodMode.week, l10n.periodWeek),
                                   (_GroupPeriodMode.month, l10n.periodMonth),
@@ -1035,86 +1048,86 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                             ),
                           ),
 
-                          if (_periodMode != _GroupPeriodMode.all) ...[
-                            const SizedBox(height: 6),
-                            Container(
-                              decoration: BoxDecoration(
-                                color: palette.ledgerSheet,
-                                borderRadius: BorderRadius.circular(11),
-                                border: Border.all(color: palette.hairline),
-                              ),
-                              child: Row(
-                                children: [
-                                  IconButton(
-                                    onPressed: () => _shiftPeriod(-1),
-                                    tooltip: l10n.homePrevPeriod,
-                                    icon: const Icon(
-                                      Icons.chevron_left_rounded,
-                                      size: 20,
-                                    ),
-                                    constraints: const BoxConstraints(
-                                      minWidth: 48,
-                                      minHeight: 48,
-                                    ),
-                                    padding: EdgeInsets.zero,
+                          const SizedBox(height: 6),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: palette.ledgerSheet,
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(color: palette.hairline),
+                            ),
+                            child: Row(
+                              children: [
+                                IconButton(
+                                  onPressed: () => _shiftPeriod(-1),
+                                  tooltip: l10n.homePrevPeriod,
+                                  icon: const Icon(
+                                    Icons.chevron_left_rounded,
+                                    size: 20,
                                   ),
-                                  Expanded(
-                                    child: InkWell(
-                                      onTap: _pickDateOrRange,
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 48,
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              Icons.calendar_today_outlined,
-                                              size: 15,
-                                              color: theme.colorScheme.primary,
-                                            ),
-                                            const SizedBox(width: 7),
-                                            Flexible(
-                                              child: Text(
-                                                _activePeriodLabel(localeTag),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: theme
-                                                    .textTheme.labelLarge
-                                                    ?.copyWith(
-                                                  color: palette.inkPrimary,
-                                                  fontWeight: FontWeight.w700,
-                                                  fontFeatures: const [
-                                                    FontFeature
-                                                        .tabularFigures(),
-                                                  ],
-                                                ),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                ),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: _pickDateOrRange,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.calendar_today_outlined,
+                                            size: 15,
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                          const SizedBox(width: 7),
+                                          Flexible(
+                                            child: Text(
+                                              _activePeriodLabel(
+                                                context,
+                                                localeTag,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme
+                                                  .textTheme.labelLarge
+                                                  ?.copyWith(
+                                                color: palette.inkPrimary,
+                                                fontWeight: FontWeight.w700,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
                                               ),
                                             ),
-                                          ],
-                                        ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                  IconButton(
-                                    onPressed: () => _shiftPeriod(1),
-                                    tooltip: l10n.homeNextPeriod,
-                                    icon: const Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 20,
-                                    ),
-                                    constraints: const BoxConstraints(
-                                      minWidth: 48,
-                                      minHeight: 48,
-                                    ),
-                                    padding: EdgeInsets.zero,
+                                ),
+                                IconButton(
+                                  onPressed: () => _shiftPeriod(1),
+                                  tooltip: l10n.homeNextPeriod,
+                                  icon: const Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 20,
                                   ),
-                                ],
-                              ),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
 
                           const SizedBox(height: 6),
                           // Multi-select Category & Payment Method filter row
