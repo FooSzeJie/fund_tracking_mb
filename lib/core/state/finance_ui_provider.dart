@@ -20,6 +20,68 @@ enum GroupModeFilter { all, personal, shared }
 
 enum JoinGroupResult { joined, alreadyMember, notFound }
 
+enum SpendingWarningMode { none, percent, amount }
+
+SpendingWarningMode spendingWarningModeFromApi(String raw) {
+  switch (raw.trim().toUpperCase()) {
+    case 'PERCENT':
+      return SpendingWarningMode.percent;
+    case 'AMOUNT':
+      return SpendingWarningMode.amount;
+    default:
+      return SpendingWarningMode.none;
+  }
+}
+
+String spendingWarningModeToApi(SpendingWarningMode mode) {
+  switch (mode) {
+    case SpendingWarningMode.percent:
+      return 'PERCENT';
+    case SpendingWarningMode.amount:
+      return 'AMOUNT';
+    case SpendingWarningMode.none:
+      return 'NONE';
+  }
+}
+
+class FixedExpenseItem {
+  const FixedExpenseItem({
+    required this.id,
+    required this.categoryId,
+    required this.paymentMethodId,
+    required this.title,
+    required this.amount,
+    required this.currency,
+    required this.dayOfMonth,
+    required this.active,
+    this.note = '',
+  });
+
+  final String id;
+  final String categoryId;
+  final String paymentMethodId;
+  final String title;
+  final double amount;
+  final String currency;
+  final int dayOfMonth;
+  final bool active;
+  final String note;
+
+  factory FixedExpenseItem.fromDto(FixedExpenseDto dto) {
+    return FixedExpenseItem(
+      id: dto.id,
+      categoryId: dto.categoryId,
+      paymentMethodId: dto.paymentMethodId,
+      title: dto.title,
+      amount: dto.amount,
+      currency: dto.currency,
+      dayOfMonth: dto.dayOfMonth,
+      active: dto.active,
+      note: dto.note,
+    );
+  }
+}
+
 class MonthlyRevenueEntry {
   const MonthlyRevenueEntry({
     required this.yearMonth,
@@ -137,6 +199,7 @@ class TravelGroup {
     required this.mode,
     this.inviteCode,
     required this.currency,
+    this.homeCurrency,
     required this.budgetAmount,
     required this.startDate,
     required this.endDate,
@@ -155,6 +218,7 @@ class TravelGroup {
   final GroupMode mode;
   final String? inviteCode;
   final String currency;
+  final String? homeCurrency;
   final double budgetAmount;
   final DateTime startDate;
   final DateTime endDate;
@@ -173,6 +237,7 @@ class TravelGroup {
     String? inviteCode,
     bool clearInviteCode = false,
     String? currency,
+    String? homeCurrency,
     double? budgetAmount,
     DateTime? startDate,
     DateTime? endDate,
@@ -191,6 +256,7 @@ class TravelGroup {
       mode: mode ?? this.mode,
       inviteCode: clearInviteCode ? null : (inviteCode ?? this.inviteCode),
       currency: currency ?? this.currency,
+      homeCurrency: homeCurrency ?? this.homeCurrency,
       budgetAmount: budgetAmount ?? this.budgetAmount,
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
@@ -312,6 +378,9 @@ class FinanceUiState {
     required this.paymentMethods,
     required this.groups,
     required this.expenses,
+    this.fixedExpenses = const [],
+    this.spendingWarningMode = SpendingWarningMode.none,
+    this.spendingWarningValue,
     this.exchangeRatesBase = 'MYR',
     this.exchangeRates = const {},
     this.isSyncing = false,
@@ -337,6 +406,9 @@ class FinanceUiState {
   final List<PaymentMethodItem> paymentMethods;
   final List<TravelGroup> groups;
   final List<ExpenseItem> expenses;
+  final List<FixedExpenseItem> fixedExpenses;
+  final SpendingWarningMode spendingWarningMode;
+  final double? spendingWarningValue;
   final String exchangeRatesBase;
   final Map<String, double> exchangeRates;
   final bool isSyncing;
@@ -364,6 +436,10 @@ class FinanceUiState {
     List<PaymentMethodItem>? paymentMethods,
     List<TravelGroup>? groups,
     List<ExpenseItem>? expenses,
+    List<FixedExpenseItem>? fixedExpenses,
+    SpendingWarningMode? spendingWarningMode,
+    double? spendingWarningValue,
+    bool clearSpendingWarningValue = false,
     String? exchangeRatesBase,
     Map<String, double>? exchangeRates,
     bool? isSyncing,
@@ -391,6 +467,11 @@ class FinanceUiState {
       paymentMethods: paymentMethods ?? this.paymentMethods,
       groups: groups ?? this.groups,
       expenses: expenses ?? this.expenses,
+      fixedExpenses: fixedExpenses ?? this.fixedExpenses,
+      spendingWarningMode: spendingWarningMode ?? this.spendingWarningMode,
+      spendingWarningValue: clearSpendingWarningValue
+          ? null
+          : (spendingWarningValue ?? this.spendingWarningValue),
       exchangeRatesBase: exchangeRatesBase ?? this.exchangeRatesBase,
       exchangeRates: exchangeRates ?? this.exchangeRates,
       isSyncing: isSyncing ?? this.isSyncing,
@@ -480,6 +561,30 @@ class FinanceUiState {
     return ((monthlyTotalSaved / monthlyRevenue) * 100).clamp(-999, 100);
   }
 
+  /// Whether the user's configured monthly spending warning threshold is exceeded
+  /// for the currently selected month.
+  bool get isSpendingWarningTriggered {
+    final val = spendingWarningValue;
+    if (val == null || val <= 0) return false;
+    switch (spendingWarningMode) {
+      case SpendingWarningMode.none:
+        return false;
+      case SpendingWarningMode.percent:
+        if (monthlyRevenue <= 0) return monthlyDailySpending > 0;
+        final pct = (monthlyDailySpending / monthlyRevenue) * 100;
+        return pct >= val;
+      case SpendingWarningMode.amount:
+        return monthlyDailySpending >= val;
+    }
+  }
+
+  double get activeFixedExpensesMonthlyTotal {
+    return fixedExpenses.where((f) => f.active).fold(
+          0.0,
+          (sum, f) => sum + (f.amount * rateBetween(f.currency, baseCurrency)),
+        );
+  }
+
   /// Aggregated daily spending by category for the selected month, sorted highest first.
   List<CategoryBreakdownEntry> get dailyCategoryBreakdown {
     final total = monthlyDailySpending;
@@ -543,16 +648,43 @@ class FinanceUiState {
     });
   }
 
-  /// Total spent in a group denominated in the user's home currency (e.g., MYR),
-  /// using each transaction's locked `baseAmount`.
-  double spentForGroupInHomeCurrency(TravelGroup group) {
-    return expensesForGroup(group.id)
-        .fold(0.0, (sum, e) => sum + e.baseAmount);
+  /// Effective home/comparison currency for a group (custom override if set,
+  /// otherwise falls back to the user's profile baseCurrency).
+  String effectiveHomeCurrencyForGroup(TravelGroup group) {
+    final custom = group.homeCurrency?.trim().toUpperCase();
+    if (custom != null && custom.isNotEmpty) return custom;
+    return baseCurrency;
   }
 
-  /// Group starting budget estimated in the user's home currency.
+  /// Converts a single group expense into the group's effective home currency.
+  /// Preserves the locked `baseAmount` when the group's home currency matches
+  /// the user's profile baseCurrency so historical totals never drift.
+  double expenseAmountInGroupHomeCurrency(
+    ExpenseItem expense,
+    TravelGroup group,
+  ) {
+    final targetHome = effectiveHomeCurrencyForGroup(group);
+    if (targetHome == baseCurrency) {
+      return expense.baseAmount;
+    }
+    if (expense.currency == targetHome) {
+      return expense.amount;
+    }
+    return expense.amount * rateBetween(expense.currency, targetHome);
+  }
+
+  /// Total spent in a group denominated in the group's effective home currency.
+  double spentForGroupInHomeCurrency(TravelGroup group) {
+    return expensesForGroup(group.id).fold(
+      0.0,
+      (sum, e) => sum + expenseAmountInGroupHomeCurrency(e, group),
+    );
+  }
+
+  /// Group starting budget estimated in the group's effective home currency.
   double budgetForGroupInHomeCurrency(TravelGroup group) {
-    return group.budgetAmount * rateBetween(group.currency, baseCurrency);
+    final targetHome = effectiveHomeCurrencyForGroup(group);
+    return group.budgetAmount * rateBetween(group.currency, targetHome);
   }
 
   CategoryItem? categoryById(String id) {
@@ -830,7 +962,15 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     state = state.copyWith(isSyncing: true, clearSyncError: true);
     try {
       final selectedMonthKey = state.selectedMonthKey;
+      final currentMonthKey = FinanceUiState.yearMonthKey(DateTime.now());
       final initialBaseCurrency = state.baseCurrency;
+
+      // Idempotently auto-apply active fixed monthly expenses for the current month
+      // before fetching daily expenses so they appear immediately.
+      try {
+        await _api.applyFixedExpenses(yearMonth: currentMonthKey);
+      } catch (_) {}
+
       final (
         profile,
         categories,
@@ -838,6 +978,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         groupDtos,
         dailyExpenses,
         monthRevenue,
+        fixedExpenseDtos,
         initialRatesDto,
       ) = await (
         _api.getMe(),
@@ -846,6 +987,10 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         _api.listGroups(),
         _fetchAllExpenses(usageMode: 'DAILY'),
         _api.getMonthlyRevenue(selectedMonthKey),
+        _api
+            .listFixedExpenses()
+            .then<List<FixedExpenseDto>>((v) => v)
+            .catchError((_) => const <FixedExpenseDto>[]),
         _api
             .getExchangeRates(base: initialBaseCurrency)
             .then<ExchangeRatesDto?>((v) => v)
@@ -929,6 +1074,11 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         paymentMethods: methods.map(PaymentMethodItem.fromDto).toList(),
         groups: mappedGroups,
         expenses: allExpenses,
+        fixedExpenses: fixedExpenseDtos.map(FixedExpenseItem.fromDto).toList(),
+        spendingWarningMode:
+            spendingWarningModeFromApi(profile.spendingWarningMode),
+        spendingWarningValue: profile.spendingWarningValue,
+        clearSpendingWarningValue: profile.spendingWarningValue == null,
         monthlyRevenues: revenues,
         exchangeRatesBase: ratesDto?.base ?? profile.baseCurrency,
         exchangeRates: ratesDto?.rates ?? state.exchangeRates,
@@ -1005,6 +1155,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       mode: dto.mode == 'SHARED' ? GroupMode.shared : GroupMode.personal,
       inviteCode: dto.inviteCode,
       currency: dto.currency,
+      homeCurrency: dto.homeCurrency,
       budgetAmount: dto.budgetAmount,
       startDate: dto.startDate ?? dto.createdAt,
       endDate: dto.endDate ?? dto.createdAt.add(const Duration(days: 7)),
@@ -1354,6 +1505,119 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
   }
 
   // ---------------------------------------------------------------------------
+  // Spending Warning Threshold & Fixed Monthly Spending
+  // ---------------------------------------------------------------------------
+
+  Future<void> setSpendingWarning({
+    required SpendingWarningMode mode,
+    double? value,
+  }) async {
+    final previousMode = state.spendingWarningMode;
+    final previousValue = state.spendingWarningValue;
+    final normalizedValue = mode == SpendingWarningMode.none ? null : value;
+
+    state = state.copyWith(
+      spendingWarningMode: mode,
+      spendingWarningValue: normalizedValue,
+      clearSpendingWarningValue: normalizedValue == null,
+    );
+
+    try {
+      final updated = await _api.updateMe(
+        spendingWarningMode: spendingWarningModeToApi(mode),
+        spendingWarningValue: normalizedValue,
+      );
+      state = state.copyWith(
+        spendingWarningMode:
+            spendingWarningModeFromApi(updated.spendingWarningMode),
+        spendingWarningValue: updated.spendingWarningValue,
+        clearSpendingWarningValue: updated.spendingWarningValue == null,
+      );
+    } catch (_) {
+      state = state.copyWith(
+        spendingWarningMode: previousMode,
+        spendingWarningValue: previousValue,
+        clearSpendingWarningValue: previousValue == null,
+      );
+      rethrow;
+    }
+  }
+
+  Future<void> addFixedExpense({
+    required String categoryId,
+    required String paymentMethodId,
+    required String title,
+    required double amount,
+    required String currency,
+    required int dayOfMonth,
+    bool active = true,
+    String note = '',
+  }) async {
+    final dto = await _api.createFixedExpense(
+      categoryId: categoryId,
+      paymentMethodId: paymentMethodId,
+      title: title,
+      amount: amount,
+      currency: currency,
+      dayOfMonth: dayOfMonth,
+      active: active,
+      note: note,
+    );
+    state = state.copyWith(
+      fixedExpenses: [FixedExpenseItem.fromDto(dto), ...state.fixedExpenses],
+    );
+    if (dto.active) {
+      // Refresh daily expenses so the auto-applied current-month expense appears immediately.
+      final dailyDtos = await _fetchAllExpenses(usageMode: 'DAILY');
+      final groupExpenses =
+          state.expenses.where((e) => e.scope == ExpenseScope.group).toList();
+      state = state.copyWith(
+        expenses: [
+          ...dailyDtos.map(ExpenseItem.fromDto),
+          ...groupExpenses,
+        ],
+      );
+    }
+  }
+
+  Future<void> updateFixedExpense({
+    required String id,
+    String? categoryId,
+    String? paymentMethodId,
+    String? title,
+    double? amount,
+    String? currency,
+    int? dayOfMonth,
+    bool? active,
+    String? note,
+  }) async {
+    final dto = await _api.updateFixedExpense(
+      id: id,
+      categoryId: categoryId,
+      paymentMethodId: paymentMethodId,
+      title: title,
+      amount: amount,
+      currency: currency,
+      dayOfMonth: dayOfMonth,
+      active: active,
+      note: note,
+    );
+    final updatedItem = FixedExpenseItem.fromDto(dto);
+    state = state.copyWith(
+      fixedExpenses: state.fixedExpenses
+          .map((f) => f.id == id ? updatedItem : f)
+          .toList(),
+    );
+  }
+
+  Future<void> deleteFixedExpense(String id) async {
+    await _api.deleteFixedExpense(id);
+    state = state.copyWith(
+      fixedExpenses: state.fixedExpenses.where((f) => f.id != id).toList(),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // Spending Categories CRUD
   // ---------------------------------------------------------------------------
 
@@ -1447,6 +1711,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     required String description,
     required GroupMode mode,
     required String currency,
+    String? homeCurrency,
     required double budgetAmount,
   }) async {
     final now = _nextTimestamp();
@@ -1455,6 +1720,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       description: description,
       mode: mode == GroupMode.shared ? 'SHARED' : 'PERSONAL',
       currency: currency,
+      homeCurrency: homeCurrency,
       budgetAmount: budgetAmount,
       startDate: now,
       endDate: now.add(const Duration(days: 7)),
@@ -1500,6 +1766,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     required String description,
     required GroupMode mode,
     required String currency,
+    String? homeCurrency,
     required double budgetAmount,
   }) async {
     final existing = state.groupById(id);
@@ -1511,6 +1778,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       description: description,
       mode: mode == GroupMode.shared ? 'SHARED' : 'PERSONAL',
       currency: currency,
+      homeCurrency: homeCurrency,
       budgetAmount: budgetAmount,
     );
 

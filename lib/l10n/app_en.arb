@@ -633,7 +633,151 @@
   "pickerSelectCurrency": "Select Currency",
   "pickerSearchCurrenciesHint": "Search currency code or name...",
   "pickerNoMatches": "No matching options found",
+  "pickerApply": "Apply",
+  "pickerApplyCount": "Apply ({count})",
+  "@pickerApplyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pickerClearAll": "All (Clear)",
+  "txFilterCategoriesCount": "{count} Categories",
+  "@txFilterCategoriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "txFilterPaymentMethodsCount": "{count} Payments",
+  "@txFilterPaymentMethodsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listShowingCount": "Showing {shown} of {total}",
+  "@listShowingCount": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "listLoadMore": "Load more (+{count})",
+  "@listLoadMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fieldGroupHomeCurrency": "Home / Compare Currency",
+  "groupDetailSearchHint": "Search group notes, categories, payments...",
+  "groupDetailFilteredEmptyTitle": "No matching group expenses",
+  "groupDetailFilteredEmptySubtitle": "Try a different date range, category, or payment filter.",
   "registerEmailExistsError": "An account with this email already exists. Try signing in instead.",
   "loginFailedFallback": "Sign in failed. Please check your email and password.",
-  "registerFailedFallback": "Registration failed. Please try again."
+  "registerFailedFallback": "Registration failed. Please try again.",
+  "profileSpendingWarning": "Spending Warning Alert",
+  "spendingWarningOff": "Off",
+  "spendingWarningPercentSummary": "Alert above {percent}% of monthly revenue",
+  "@spendingWarningPercentSummary": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingWarningAmountSummary": "Alert above {amount}",
+  "@spendingWarningAmountSummary": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "spendingWarningSheetTitle": "Monthly Spending Warning",
+  "spendingWarningSheetSubtitle": "Turn the Home progress bar red when daily spending exceeds your chosen limit.",
+  "spendingWarningModeOff": "Off",
+  "spendingWarningModePercent": "% of Revenue",
+  "spendingWarningModeAmount": "Fixed Amount",
+  "spendingWarningPercentLabel": "Warning Percentage (%)",
+  "spendingWarningAmountLabel": "Warning Amount ({currency})",
+  "@spendingWarningAmountLabel": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "validationPercentRange": "Enter a percentage between 1 and 100",
+  "spendingWarningSavedSnack": "Spending warning alert updated",
+  "homeWarningBadgePercent": "Warning · >{percent}%",
+  "@homeWarningBadgePercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWarningBadgeAmount": "Warning · >{amount}",
+  "@homeWarningBadgeAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedExpensesTitle": "Fixed Monthly Spending",
+  "profileFixedExpensesSubtitle": "{count} active monthly items",
+  "@profileFixedExpensesSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fixedExpensesSummaryLabel": "Active Monthly Fixed Total",
+  "fixedExpensesAddTitle": "Add Fixed Spending",
+  "fixedExpensesEditTitle": "Edit Fixed Spending",
+  "fixedExpensesPresetsLabel": "Quick Presets (optional)",
+  "fixedPresetRent": "Rent",
+  "fixedPresetMobile": "Mobile Fee",
+  "fixedPresetElectric": "Electric Bill",
+  "fixedPresetWater": "Water Bill",
+  "fixedPresetInternet": "Internet",
+  "fixedPresetInstallment": "Installment",
+  "fixedExpensesDayOfMonth": "Billing Day (1-31)",
+  "fixedExpensesDayBadge": "Day {day} monthly",
+  "@fixedExpensesDayBadge": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "fixedExpensesActiveToggle": "Auto-add every month",
+  "fixedExpensesPausedBadge": "Paused",
+  "fixedExpensesEmptyTitle": "No fixed monthly spending yet",
+  "fixedExpensesEmptySubtitle": "Add recurring bills like rent, mobile, electric, water, or installments to auto-record every month.",
+  "fixedExpensesCreatedSnack": "Fixed spending added and applied to this month",
+  "fixedExpensesUpdatedSnack": "Fixed spending updated",
+  "fixedExpensesDeletedSnack": "Fixed spending removed (past records kept)",
+  "fixedExpensesDeleteTitle": "Delete \"{title}\"?",
+  "@fixedExpensesDeleteTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "fixedExpensesDeleteBody": "This stops future monthly auto-entries. Expenses already recorded in past months will stay intact.",
+  "validationDayOfMonth": "Enter a day between 1 and 31"
 }
