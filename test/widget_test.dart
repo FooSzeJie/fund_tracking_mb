@@ -231,16 +231,30 @@ void main() {
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Preferences'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Preferences'), findsOneWidget);
 
     // Switch Appearance to Dark
-    await tester.ensureVisible(find.text('Dark'));
+    await tester.scrollUntilVisible(
+      find.text('Dark'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
 
     // Switch Language to Chinese
-    await tester.ensureVisible(find.text('中文'));
+    await tester.scrollUntilVisible(
+      find.text('中文'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('中文'));
     await tester.pumpAndSettle();
@@ -307,11 +321,11 @@ void main() {
     await tester.pumpAndSettle();
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-    // Check Day/Week stepper accessibility on Activity at 1.5x text scale
+    // Check Day/Week/Month stepper accessibility on Activity at 1.5x text scale
     await tester.tap(find.text('Week'));
     await tester.pumpAndSettle();
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await tester.tap(find.text('All'));
+    await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
 
     // Check TransactionDetailScreen accessibility at 1.5x text scale
@@ -679,14 +693,15 @@ void main() {
     expect(find.text('Week'), findsNothing);
     expect(find.text('Range'), findsNothing);
 
-    // Open Daily Activity tab -> shows All, Day, Week, Month, Range chips
+    // Open Daily Activity tab -> defaults to Month (no All chip), shows Month, Day, Week, Range + stepper
     await tester.tap(find.text('Activity'));
     await tester.pumpAndSettle();
-    expect(find.text('All'), findsOneWidget);
+    expect(find.text('All'), findsNothing);
+    expect(find.text('Month'), findsOneWidget);
     expect(find.text('Day'), findsOneWidget);
     expect(find.text('Week'), findsOneWidget);
-    expect(find.text('Month'), findsOneWidget);
     expect(find.text('Range'), findsOneWidget);
+    expect(find.byTooltip('Previous period'), findsOneWidget);
 
     // Tap Day -> shows only today's RM 18.50 item & interactive date stepper
     await tester.tap(find.text('Day'));
@@ -737,12 +752,7 @@ void main() {
       find.text('RM ${expectedMonthTotal.toStringAsFixed(2)}'),
       findsOneWidget,
     );
-
-    // Tap All -> clears period stepper and returns to all daily items
-    await tester.tap(find.text('All'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Previous period'), findsNothing);
-    expect(find.text('Dinner with colleagues'), findsOneWidget);
+    expect(find.byTooltip('Previous period'), findsOneWidget);
   });
 
   testWidgets('Sign Out opens Login screen showing bundled app icon asset',
@@ -984,7 +994,11 @@ void main() {
     // Switch Language to Chinese so we verify preferences survive restart too
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('中文'));
+    await tester.scrollUntilVisible(
+      find.text('中文'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('中文'));
     await tester.pumpAndSettle();
@@ -1475,6 +1489,12 @@ void main() {
     // Profile -> Searchable Base Currency picker
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('settings_base_currency_picker')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const ValueKey('settings_base_currency_picker')),
     );
@@ -1492,5 +1512,269 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets(
+      'Daily Activity supports multi-select categories, payment methods, and 25-item pagination',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fakeApi = FakeFinanceApiClient();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Add 26 extra daily expenses on today (on top of today's 1 seeded item = 27 today)
+    for (var i = 1; i <= 26; i++) {
+      await fakeApi.createExpense(
+        usageMode: 'DAILY',
+        categoryId: i.isEven ? 'sys-cat-game' : 'sys-cat-bills',
+        paymentMethodId: i.isEven ? 'sys-pm-cash' : 'sys-pm-tng',
+        amount: 10.0 + i,
+        currency: 'MYR',
+        expenseDate: today,
+        title: 'Extra Daily Item $i',
+        note: '',
+      );
+    }
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(api: fakeApi),
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+
+    // Defaults to Day (today only) and capped at 25 items initially
+    expect(find.text('Dinner with colleagues'), findsNothing);
+    expect(find.text('Chicken rice & iced tea'), findsNothing);
+
+    // Scrolling down the vertical Activity ListView auto-extends pagination (+25)
+    final activityListScrollable = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Showing 27 of 27'),
+      300,
+      scrollable: activityListScrollable.first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Showing 27 of 27'), findsOneWidget);
+    expect(find.byKey(const ValueKey('activity_load_more_btn')), findsNothing);
+
+    // Multi-select Category filter: Bills + Game together
+    await tester.tap(find.byKey(const ValueKey('activity_category_filter_chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Bills'));
+    await tester.tap(find.widgetWithText(ListTile, 'Game'));
+    await tester.pumpAndSettle();
+    expect(find.text('Apply (2)'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('multi_picker_apply_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 Categories'), findsOneWidget);
+    expect(find.text('Chicken rice & iced tea'), findsNothing);
+    expect(find.text('Extra Daily Item 26'), findsOneWidget);
+    expect(find.text('Extra Daily Item 25'), findsOneWidget);
+
+    // Multi-select Payment Method filter: Cash + TNG together
+    await tester.tap(find.byKey(const ValueKey('activity_payment_filter_chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Cash'));
+    await tester.tap(find.widgetWithText(ListTile, 'TNG'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('multi_picker_apply_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 Payments'), findsOneWidget);
+    expect(find.text('Extra Daily Item 26'), findsOneWidget);
+    expect(find.text('Extra Daily Item 25'), findsOneWidget);
+    // Credit Card game purchase should be filtered out
+    expect(find.text('Steam winter sale bundle'), findsNothing);
+  });
+
+  testWidgets(
+      'Travel Group supports custom home currency and Activity-style filters with 25-item pagination',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fakeApi = FakeFinanceApiClient();
+    final createdGroup = await fakeApi.createGroup(
+      name: 'Singapore Work Trip',
+      description: 'Compare against USD',
+      mode: 'PERSONAL',
+      currency: 'SGD',
+      homeCurrency: 'USD',
+      budgetAmount: 500,
+    );
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    for (var i = 1; i <= 28; i++) {
+      await fakeApi.createExpense(
+        usageMode: 'GROUP',
+        groupId: createdGroup.id,
+        categoryId: i.isEven ? 'sys-cat-game' : 'sys-cat-fnb',
+        paymentMethodId: i.isEven ? 'sys-pm-cash' : 'sys-pm-tng',
+        amount: 15.0 + i,
+        currency: 'SGD',
+        expenseDate: today,
+        title: 'Trip Expense $i',
+        note: '',
+      );
+    }
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(api: fakeApi),
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Groups'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Singapore Work Trip'));
+    await tester.pumpAndSettle();
+
+    // Header shows custom home currency (USD) instead of profile MYR
+    expect(find.text('Home Currency (USD)'), findsOneWidget);
+
+    // Initially capped at 25 items (Trip Expense 1..3 are on page 2)
+    expect(find.text('Trip Expense 1'), findsNothing);
+
+    // Scrolling down auto-extends pagination to show all 28 items
+    final groupScrollable = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Showing 28 of 28'),
+      350,
+      scrollable: groupScrollable.first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Showing 28 of 28'), findsOneWidget);
+
+    // Scroll back up to filter chips and test multi-select category filter
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('group_category_filter_chip')),
+      -350,
+      scrollable: groupScrollable.first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('group_category_filter_chip')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Game'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('multi_picker_apply_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trip Expense 28'), findsOneWidget);
+    expect(find.text('Trip Expense 27'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Group Expenses (14)'),
+      -250,
+      scrollable: groupScrollable.first,
+    );
+    expect(find.text('Group Expenses (14)'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Home spending warning turns allocation bar red and Fixed Monthly Spending auto-adds to Daily',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fakeApi = FakeFinanceApiClient();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(api: fakeApi),
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Initially normal allocation strip (warning off)
+    expect(
+      find.byKey(const ValueKey('allocation_strip_normal')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('home_spending_warning_badge')),
+      findsNothing,
+    );
+
+    // Open Profile -> Spending Warning Alert -> set Fixed Amount RM 500 (seeded spending is RM 627)
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('settings_spending_warning_tile')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fixed Amount'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('spending_warning_value_field')),
+      '500',
+    );
+    await tester.tap(find.byKey(const ValueKey('spending_warning_save_btn')));
+    await tester.pumpAndSettle();
+
+    // Return to Home -> allocation bar is red & warning badge is visible
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('allocation_strip_warning_red')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('home_spending_warning_badge')),
+      findsOneWidget,
+    );
+
+    // Open Profile -> Fixed Monthly Spending -> add "Mobile Fee" RM 80
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('settings_fixed_expenses_tile')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('add_fixed_expense_fab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mobile Fee'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('fixed_expense_amount_field')),
+      '80',
+    );
+    await tester.tap(find.byKey(const ValueKey('fixed_expense_save_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mobile Fee'), findsOneWidget);
+    expect(find.text('RM 80.00'), findsWidgets);
+
+    // Navigate back to Activity -> switch to Month -> auto-applied Mobile Fee (Day 1) appears!
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Mobile Fee'),
+      250,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    expect(find.text('Mobile Fee'), findsOneWidget);
   });
 }
