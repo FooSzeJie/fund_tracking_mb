@@ -353,6 +353,42 @@ abstract class AppLocalizations {
   /// **'Next month'**
   String get homeNextMonth;
 
+  /// No description provided for @homePickMonthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Month'**
+  String get homePickMonthTitle;
+
+  /// No description provided for @homePickMonthTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose month and year'**
+  String get homePickMonthTooltip;
+
+  /// No description provided for @homeJumpToCurrentMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get homeJumpToCurrentMonth;
+
+  /// No description provided for @homeBackToCurrentMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Current Month'**
+  String get homeBackToCurrentMonth;
+
+  /// No description provided for @homeViewingPastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewing past month'**
+  String get homeViewingPastMonth;
+
+  /// No description provided for @homeViewingFutureMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewing future month'**
+  String get homeViewingFutureMonth;
+
   /// No description provided for @homePrevPeriod.
   ///
   /// In en, this message translates to:
@@ -2033,11 +2069,41 @@ abstract class AppLocalizations {
   /// **'Search payment methods...'**
   String get pickerSearchPaymentMethodsHint;
 
+  /// No description provided for @pickerSelectCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Currency'**
+  String get pickerSelectCurrency;
+
+  /// No description provided for @pickerSearchCurrenciesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search currency code or name...'**
+  String get pickerSearchCurrenciesHint;
+
   /// No description provided for @pickerNoMatches.
   ///
   /// In en, this message translates to:
   /// **'No matching options found'**
   String get pickerNoMatches;
+
+  /// No description provided for @registerEmailExistsError.
+  ///
+  /// In en, this message translates to:
+  /// **'An account with this email already exists. Try signing in instead.'**
+  String get registerEmailExistsError;
+
+  /// No description provided for @loginFailedFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in failed. Please check your email and password.'**
+  String get loginFailedFallback;
+
+  /// No description provided for @registerFailedFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration failed. Please try again.'**
+  String get registerFailedFallback;
 }
 
 class _AppLocalizationsDelegate

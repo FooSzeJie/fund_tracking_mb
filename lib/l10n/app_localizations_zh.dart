@@ -141,6 +141,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeNextMonth => '下个月';
 
   @override
+  String get homePickMonthTitle => '选择月份';
+
+  @override
+  String get homePickMonthTooltip => '选择年份与月份';
+
+  @override
+  String get homeJumpToCurrentMonth => '本月';
+
+  @override
+  String get homeBackToCurrentMonth => '回到本月';
+
+  @override
+  String get homeViewingPastMonth => '正在查看历史月份';
+
+  @override
+  String get homeViewingFutureMonth => '正在查看未来月份';
+
+  @override
   String get homePrevPeriod => '上一周期';
 
   @override
@@ -1070,5 +1088,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pickerSearchPaymentMethodsHint => '搜索支付方式...';
 
   @override
+  String get pickerSelectCurrency => '选择货币';
+
+  @override
+  String get pickerSearchCurrenciesHint => '搜索货币代码或名称...';
+
+  @override
   String get pickerNoMatches => '未找到匹配项';
+
+  @override
+  String get registerEmailExistsError => '该邮箱已被注册，请直接登录或更换其他邮箱。';
+
+  @override
+  String get loginFailedFallback => '登录失败，请检查邮箱和密码。';
+
+  @override
+  String get registerFailedFallback => '注册失败，请稍后重试。';
 }

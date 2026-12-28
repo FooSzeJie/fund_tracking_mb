@@ -141,6 +141,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNextMonth => 'Next month';
 
   @override
+  String get homePickMonthTitle => 'Select Month';
+
+  @override
+  String get homePickMonthTooltip => 'Choose month and year';
+
+  @override
+  String get homeJumpToCurrentMonth => 'Current';
+
+  @override
+  String get homeBackToCurrentMonth => 'Back to Current Month';
+
+  @override
+  String get homeViewingPastMonth => 'Viewing past month';
+
+  @override
+  String get homeViewingFutureMonth => 'Viewing future month';
+
+  @override
   String get homePrevPeriod => 'Previous period';
 
   @override
@@ -1112,5 +1130,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pickerSearchPaymentMethodsHint => 'Search payment methods...';
 
   @override
+  String get pickerSelectCurrency => 'Select Currency';
+
+  @override
+  String get pickerSearchCurrenciesHint => 'Search currency code or name...';
+
+  @override
   String get pickerNoMatches => 'No matching options found';
+
+  @override
+  String get registerEmailExistsError =>
+      'An account with this email already exists. Try signing in instead.';
+
+  @override
+  String get loginFailedFallback =>
+      'Sign in failed. Please check your email and password.';
+
+  @override
+  String get registerFailedFallback => 'Registration failed. Please try again.';
 }

@@ -57,6 +57,12 @@
   "homeSubtitle": "Monthly Daily Spending Review",
   "homePrevMonth": "Previous month",
   "homeNextMonth": "Next month",
+  "homePickMonthTitle": "Select Month",
+  "homePickMonthTooltip": "Choose month and year",
+  "homeJumpToCurrentMonth": "Current",
+  "homeBackToCurrentMonth": "Back to Current Month",
+  "homeViewingPastMonth": "Viewing past month",
+  "homeViewingFutureMonth": "Viewing future month",
   "homePrevPeriod": "Previous period",
   "homeNextPeriod": "Next period",
   "homePickDateTooltip": "Select date or range",
@@ -624,5 +630,10 @@
   "pickerSearchCategoriesHint": "Search categories...",
   "pickerSelectPaymentMethod": "Select Payment Method",
   "pickerSearchPaymentMethodsHint": "Search payment methods...",
-  "pickerNoMatches": "No matching options found"
+  "pickerSelectCurrency": "Select Currency",
+  "pickerSearchCurrenciesHint": "Search currency code or name...",
+  "pickerNoMatches": "No matching options found",
+  "registerEmailExistsError": "An account with this email already exists. Try signing in instead.",
+  "loginFailedFallback": "Sign in failed. Please check your email and password.",
+  "registerFailedFallback": "Registration failed. Please try again."
 }

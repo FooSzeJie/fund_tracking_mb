@@ -47,6 +47,12 @@
   "homeSubtitle": "月度日常支出总览",
   "homePrevMonth": "上个月",
   "homeNextMonth": "下个月",
+  "homePickMonthTitle": "选择月份",
+  "homePickMonthTooltip": "选择年份与月份",
+  "homeJumpToCurrentMonth": "本月",
+  "homeBackToCurrentMonth": "回到本月",
+  "homeViewingPastMonth": "正在查看历史月份",
+  "homeViewingFutureMonth": "正在查看未来月份",
   "homePrevPeriod": "上一周期",
   "homeNextPeriod": "下一周期",
   "homePickDateTooltip": "选择日期或区间",
@@ -338,5 +344,10 @@
   "pickerSearchCategoriesHint": "搜索分类...",
   "pickerSelectPaymentMethod": "选择支付方式",
   "pickerSearchPaymentMethodsHint": "搜索支付方式...",
-  "pickerNoMatches": "未找到匹配项"
+  "pickerSelectCurrency": "选择货币",
+  "pickerSearchCurrenciesHint": "搜索货币代码或名称...",
+  "pickerNoMatches": "未找到匹配项",
+  "registerEmailExistsError": "该邮箱已被注册，请直接登录或更换其他邮箱。",
+  "loginFailedFallback": "登录失败，请检查邮箱和密码。",
+  "registerFailedFallback": "注册失败，请稍后重试。"
 }
