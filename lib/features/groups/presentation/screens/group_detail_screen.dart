@@ -8,6 +8,7 @@ import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/amount_text.dart';
+import '../../../../core/widgets/app_alert.dart';
 import '../../../../core/widgets/budget_progress_bar.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/section_header.dart';
@@ -504,11 +505,9 @@ class GroupDetailScreen extends ConsumerWidget {
                                               text: group.inviteCode!,
                                             ),
                                           );
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(l10n.commonCopied),
-                                            ),
+                                          AppAlert.success(
+                                            context,
+                                            l10n.commonCopied,
                                           );
                                         },
                                         tooltip: l10n.commonCopy,
@@ -520,8 +519,6 @@ class GroupDetailScreen extends ConsumerWidget {
                                       if (group.isOwner)
                                         TextButton(
                                           onPressed: () async {
-                                            final messenger =
-                                                ScaffoldMessenger.of(context);
                                             try {
                                               await ref
                                                   .read(
@@ -531,19 +528,15 @@ class GroupDetailScreen extends ConsumerWidget {
                                                     group.id,
                                                   );
                                               if (!context.mounted) return;
-                                              messenger.showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    l10n.groupDetailCodeRegenerated,
-                                                  ),
-                                                ),
+                                              AppAlert.success(
+                                                context,
+                                                l10n.groupDetailCodeRegenerated,
                                               );
                                             } on ApiException catch (e) {
                                               if (!context.mounted) return;
-                                              messenger.showSnackBar(
-                                                SnackBar(
-                                                  content: Text(e.message),
-                                                ),
+                                              AppAlert.error(
+                                                context,
+                                                e.message,
                                               );
                                             }
                                           },

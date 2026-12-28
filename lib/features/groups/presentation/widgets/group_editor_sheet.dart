@@ -5,6 +5,8 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_alert.dart';
+import '../../../../core/widgets/searchable_currency_picker.dart';
 
 /// Opens the Travel / Event Group Create or Edit bottom sheet on the root navigator
 /// so it renders cleanly above the bottom navigation bar and floating action button.
@@ -63,16 +65,15 @@ Future<bool> confirmAndDeleteGroup(
 
   if (confirmed != true || !context.mounted) return false;
 
-  final messenger = ScaffoldMessenger.of(context);
   try {
     await ref.read(financeUiProvider.notifier).deleteGroup(group.id);
     if (context.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.groupsDeletedSnack)));
+      AppAlert.success(context, l10n.groupsDeletedSnack);
     }
     return true;
   } on ApiException catch (e) {
     if (context.mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     }
     return false;
   }
@@ -139,7 +140,6 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
   Future<void> _submit() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
     final notifier = ref.read(financeUiProvider.notifier);
-    final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final rawBudget = _budgetController.text.trim();
     final budget =
@@ -157,9 +157,8 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
           budgetAmount: budget,
         );
         if (!mounted) return;
+        AppAlert.success(context, l10n.groupsUpdatedSnack);
         Navigator.of(context).pop();
-        messenger
-            .showSnackBar(SnackBar(content: Text(l10n.groupsUpdatedSnack)));
       } else {
         await notifier.addGroup(
           name: _nameController.text,
@@ -169,13 +168,12 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
           budgetAmount: budget,
         );
         if (!mounted) return;
+        AppAlert.success(context, l10n.groupsCreatedSnack);
         Navigator.of(context).pop();
-        messenger
-            .showSnackBar(SnackBar(content: Text(l10n.groupsCreatedSnack)));
       }
     } on ApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -341,31 +339,12 @@ class _GroupEditorSheetState extends ConsumerState<GroupEditorSheet> {
                   ],
                   Expanded(
                     flex: _hasBudget ? 2 : 1,
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _currency,
-                      decoration: InputDecoration(
-                        labelText: l10n.commonCurrency,
-                      ),
-                      items: CurrencyFormatter.mergeCurrencies(
-                        ref.watch(financeUiProvider).availableCurrencies,
-                        ensureIncluded: [_currency],
-                      )
-                          .map(
-                            (c) => DropdownMenuItem(
-                              value: c,
-                              child: Text(
-                                c,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setState(() => _currency = v);
-                      },
+                    child: SearchableCurrencyField(
+                      label: l10n.commonCurrency,
+                      value: _currency,
+                      currencies:
+                          ref.watch(financeUiProvider).availableCurrencies,
+                      onChanged: (v) => setState(() => _currency = v),
                     ),
                   ),
                 ],

@@ -4,6 +4,7 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_alert.dart';
 import '../../../../core/widgets/section_header.dart';
 
 /// Payment Methods management screen (selection-only tags; no wallet balances or transfers).
@@ -153,8 +154,6 @@ class PaymentMethodsScreen extends ConsumerWidget {
                               ),
                               IconButton(
                                 onPressed: () async {
-                                  final messenger =
-                                      ScaffoldMessenger.of(context);
                                   try {
                                     await ref
                                         .read(financeUiProvider.notifier)
@@ -162,18 +161,13 @@ class PaymentMethodsScreen extends ConsumerWidget {
                                           customMethods[i].id,
                                         );
                                     if (!context.mounted) return;
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          l10n.paymentMethodsDeletedSnack,
-                                        ),
-                                      ),
+                                    AppAlert.success(
+                                      context,
+                                      l10n.paymentMethodsDeletedSnack,
                                     );
                                   } on ApiException catch (e) {
                                     if (!context.mounted) return;
-                                    messenger.showSnackBar(
-                                      SnackBar(content: Text(e.message)),
-                                    );
+                                    AppAlert.error(context, e.message);
                                   }
                                 },
                                 icon: Icon(
@@ -273,7 +267,6 @@ class _PaymentMethodEditorSheetState
 
   Future<void> _submit() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     final notifier = ref.read(financeUiProvider.notifier);
 
@@ -292,13 +285,11 @@ class _PaymentMethodEditorSheetState
         );
       }
       if (!mounted) return;
+      AppAlert.success(context, l10n.paymentMethodsSavedSnack);
       Navigator.of(context).pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.paymentMethodsSavedSnack)),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      AppAlert.error(context, e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
