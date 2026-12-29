@@ -1281,4 +1281,97 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get validationDayOfMonth => '请输入 1 到 31 之间的日期';
+
+  @override
+  String get quickAddTypeExpense => '支出';
+
+  @override
+  String get quickAddTypeIncome => '收入';
+
+  @override
+  String get incomeAddTitle => '新增收入';
+
+  @override
+  String get incomeEditTitle => '编辑收入';
+
+  @override
+  String get incomeTitleLabel => '收入名称';
+
+  @override
+  String get incomeTitleHint => '例如：自由职业设计、周末兼职';
+
+  @override
+  String get incomeSourceLabel => '收入来源（可选）';
+
+  @override
+  String get incomePresetPartTime => '兼职';
+
+  @override
+  String get incomePresetFreelance => '自由职业';
+
+  @override
+  String get incomePresetBonus => '奖金';
+
+  @override
+  String get incomePresetAllowance => '津贴';
+
+  @override
+  String get incomePresetInvestment => '投资收益';
+
+  @override
+  String get incomePresetOther => '其他';
+
+  @override
+  String get btnSaveIncome => '保存收入';
+
+  @override
+  String get btnUpdateIncome => '更新收入';
+
+  @override
+  String get snackIncomeSaved => '收入已保存';
+
+  @override
+  String get snackIncomeUpdated => '收入已更新';
+
+  @override
+  String get snackIncomeDeleted => '收入已删除';
+
+  @override
+  String get deleteIncomeConfirmTitle => '删除收入记录？';
+
+  @override
+  String get deleteIncomeConfirmBody => '该笔收入将从月度收入中移除。';
+
+  @override
+  String homeExtraIncomeTag(String amount) {
+    return '+$amount 额外';
+  }
+
+  @override
+  String get revenueBaseSectionTitle => '基础月收入';
+
+  @override
+  String revenueExtraIncomesSection(int count) {
+    return '额外收入 ($count)';
+  }
+
+  @override
+  String get revenueExtraIncomesEmpty => '本月暂未记录兼职或自由职业收入。';
+
+  @override
+  String revenueTotalSummary(String total) {
+    return '本月总收入：$total';
+  }
+
+  @override
+  String get txFilterTypeAll => '全部';
+
+  @override
+  String get txFilterTypeExpenses => '支出';
+
+  @override
+  String get txFilterTypeIncomes => '收入';
+
+  @override
+  String get incomeBadgeLabel => '收入';
 }

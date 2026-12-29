@@ -44,6 +44,44 @@ String spendingWarningModeToApi(SpendingWarningMode mode) {
   }
 }
 
+class IncomeItem {
+  const IncomeItem({
+    required this.id,
+    required this.title,
+    required this.source,
+    required this.amount,
+    required this.currency,
+    required this.exchangeRate,
+    required this.baseAmount,
+    required this.date,
+    this.note = '',
+  });
+
+  final String id;
+  final String title;
+  final String source;
+  final double amount;
+  final String currency;
+  final double exchangeRate;
+  final double baseAmount;
+  final DateTime date;
+  final String note;
+
+  factory IncomeItem.fromDto(IncomeDto dto) {
+    return IncomeItem(
+      id: dto.id,
+      title: dto.title,
+      source: dto.source,
+      amount: dto.amount,
+      currency: dto.currency,
+      exchangeRate: dto.exchangeRate,
+      baseAmount: dto.baseAmount,
+      date: dto.incomeDate,
+      note: dto.note,
+    );
+  }
+}
+
 class FixedExpenseItem {
   const FixedExpenseItem({
     required this.id,
@@ -378,6 +416,7 @@ class FinanceUiState {
     required this.paymentMethods,
     required this.groups,
     required this.expenses,
+    this.incomes = const [],
     this.fixedExpenses = const [],
     this.spendingWarningMode = SpendingWarningMode.none,
     this.spendingWarningValue,
@@ -406,6 +445,7 @@ class FinanceUiState {
   final List<PaymentMethodItem> paymentMethods;
   final List<TravelGroup> groups;
   final List<ExpenseItem> expenses;
+  final List<IncomeItem> incomes;
   final List<FixedExpenseItem> fixedExpenses;
   final SpendingWarningMode spendingWarningMode;
   final double? spendingWarningValue;
@@ -436,6 +476,7 @@ class FinanceUiState {
     List<PaymentMethodItem>? paymentMethods,
     List<TravelGroup>? groups,
     List<ExpenseItem>? expenses,
+    List<IncomeItem>? incomes,
     List<FixedExpenseItem>? fixedExpenses,
     SpendingWarningMode? spendingWarningMode,
     double? spendingWarningValue,
@@ -467,6 +508,7 @@ class FinanceUiState {
       paymentMethods: paymentMethods ?? this.paymentMethods,
       groups: groups ?? this.groups,
       expenses: expenses ?? this.expenses,
+      incomes: incomes ?? this.incomes,
       fixedExpenses: fixedExpenses ?? this.fixedExpenses,
       spendingWarningMode: spendingWarningMode ?? this.spendingWarningMode,
       spendingWarningValue: clearSpendingWarningValue
@@ -493,9 +535,35 @@ class FinanceUiState {
   bool get isDefaultRevenueForSelectedMonth =>
       selectedMonthRevenueOverride == null;
 
-  /// Effective monthly revenue: per-month override if present, else user default.
-  double get monthlyRevenue =>
+  /// Base monthly revenue: per-month override if present, else user default (can be 0).
+  double get baseMonthlyRevenue =>
       selectedMonthRevenueOverride?.amount ?? defaultMonthlyRevenue;
+
+  /// All extra / irregular income records sorted newest date first.
+  List<IncomeItem> get allIncomes {
+    return List<IncomeItem>.from(incomes)
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  /// Extra incomes recorded in the currently selected Home month.
+  List<IncomeItem> get incomesInSelectedMonth {
+    return incomes
+        .where(
+          (i) =>
+              i.date.year == selectedMonth.year &&
+              i.date.month == selectedMonth.month,
+        )
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  /// Sum of extra / part-time / freelance income for the selected month in base currency.
+  double get monthlyExtraIncome {
+    return incomesInSelectedMonth.fold(0.0, (sum, i) => sum + i.baseAmount);
+  }
+
+  /// Effective total monthly revenue: base monthly revenue + extra incomes for the month.
+  double get monthlyRevenue => baseMonthlyRevenue + monthlyExtraIncome;
 
   /// Dynamic currency list fed by backend `/api/v1/exchange/rates`, falling back
   /// to core defaults while offline or before login.
@@ -1003,6 +1071,21 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
             },
           )
           .toList(),
+      'incomes': state.incomes
+          .map(
+            (i) => {
+              'id': i.id,
+              'title': i.title,
+              'source': i.source,
+              'amount': i.amount,
+              'currency': i.currency,
+              'exchangeRate': i.exchangeRate,
+              'baseAmount': i.baseAmount,
+              'date': i.date.toIso8601String(),
+              'note': i.note,
+            },
+          )
+          .toList(),
       'monthlyRevenues': {
         for (final entry in state.monthlyRevenues.entries)
           entry.key: {
@@ -1154,6 +1237,25 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
               )
               .toList();
 
+      final incomes = (data['incomes'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((i) {
+            final parsedDate =
+                DateTime.tryParse(i['date']?.toString() ?? '') ?? now;
+            return IncomeItem(
+              id: i['id'].toString(),
+              title: (i['title'] as String? ?? '').trim(),
+              source: (i['source'] as String? ?? '').trim(),
+              amount: (i['amount'] as num? ?? 0).toDouble(),
+              currency: (i['currency'] as String? ?? 'MYR').toUpperCase(),
+              exchangeRate: (i['exchangeRate'] as num? ?? 1).toDouble(),
+              baseAmount: (i['baseAmount'] as num? ?? 0).toDouble(),
+              date: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
+              note: (i['note'] as String?) ?? '',
+            );
+          })
+          .toList();
+
       final revenues = <String, MonthlyRevenueEntry>{};
       final rawRevenues =
           data['monthlyRevenues'] as Map<String, dynamic>? ?? const {};
@@ -1194,6 +1296,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         paymentMethods: paymentMethods,
         groups: groups,
         expenses: expenses,
+        incomes: incomes,
         fixedExpenses: fixedExpenses,
         monthlyRevenues: revenues,
         spendingWarningMode: warningMode,
@@ -1341,6 +1444,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       late final List<ExpenseItem> allExpenses;
       late final MonthlyRevenueDto monthRevenue;
       late final List<FixedExpenseDto> fixedExpenseDtos;
+      late final List<IncomeDto> incomeDtos;
       late final ExchangeRatesDto? ratesDto;
       late final List<GroupSettlementDto?> groupSettlementsList;
 
@@ -1356,6 +1460,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         ];
         monthRevenue = bootstrap.monthlyRevenue;
         fixedExpenseDtos = bootstrap.fixedExpenses;
+        incomeDtos = bootstrap.incomes;
         ratesDto = bootstrap.exchangeRates;
         groupSettlementsList = groupDtos
             .map((g) => bootstrap.groupSettlements[g.id])
@@ -1379,6 +1484,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
           dailyExpenses,
           fetchedMonthRevenue,
           fetchedFixedExpenses,
+          fetchedIncomes,
           initialRatesDto,
         ) = await (
           _api.getMe(),
@@ -1391,6 +1497,10 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
               .listFixedExpenses()
               .then<List<FixedExpenseDto>>((v) => v)
               .catchError((_) => const <FixedExpenseDto>[]),
+          _api
+              .listIncomes()
+              .then<List<IncomeDto>>((v) => v)
+              .catchError((_) => const <IncomeDto>[]),
           _api
               .getExchangeRates(base: initialBaseCurrency)
               .then<ExchangeRatesDto?>((v) => v)
@@ -1436,6 +1546,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         ];
         monthRevenue = fetchedMonthRevenue;
         fixedExpenseDtos = fetchedFixedExpenses;
+        incomeDtos = fetchedIncomes;
         ratesDto = rebasedRatesDto ?? initialRatesDto;
         groupSettlementsList = fetchedSettlements;
       }
@@ -1480,6 +1591,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         paymentMethods: methods.map(PaymentMethodItem.fromDto).toList(),
         groups: mappedGroups,
         expenses: allExpenses,
+        incomes: incomeDtos.map(IncomeItem.fromDto).toList(),
         fixedExpenses: fixedExpenseDtos.map(FixedExpenseItem.fromDto).toList(),
         spendingWarningMode:
             spendingWarningModeFromApi(profile.spendingWarningMode),
@@ -2021,6 +2133,66 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     await _api.deleteFixedExpense(id);
     state = state.copyWith(
       fixedExpenses: state.fixedExpenses.where((f) => f.id != id).toList(),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Extra / Part-time / Freelance Income CRUD
+  // ---------------------------------------------------------------------------
+
+  Future<void> addIncome({
+    required String title,
+    String source = '',
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime date,
+    String note = '',
+  }) async {
+    final dto = await _api.createIncome(
+      title: title,
+      source: source,
+      amount: amount,
+      currency: currency,
+      exchangeRate: currency == state.baseCurrency ? null : exchangeRate,
+      incomeDate: date,
+      note: note,
+    );
+    state = state.copyWith(
+      incomes: [IncomeItem.fromDto(dto), ...state.incomes],
+    );
+  }
+
+  Future<void> updateIncome({
+    required String id,
+    required String title,
+    String source = '',
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime date,
+    String note = '',
+  }) async {
+    final dto = await _api.updateIncome(
+      id: id,
+      title: title,
+      source: source,
+      amount: amount,
+      currency: currency,
+      exchangeRate: currency == state.baseCurrency ? null : exchangeRate,
+      incomeDate: date,
+      note: note,
+    );
+    final updated = IncomeItem.fromDto(dto);
+    state = state.copyWith(
+      incomes: state.incomes.map((i) => i.id == id ? updated : i).toList(),
+    );
+  }
+
+  Future<void> deleteIncome(String id) async {
+    await _api.deleteIncome(id);
+    state = state.copyWith(
+      incomes: state.incomes.where((i) => i.id != id).toList(),
     );
   }
 

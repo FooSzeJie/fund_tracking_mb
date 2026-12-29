@@ -2404,6 +2404,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a day between 1 and 31'**
   String get validationDayOfMonth;
+
+  /// No description provided for @quickAddTypeExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense'**
+  String get quickAddTypeExpense;
+
+  /// No description provided for @quickAddTypeIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get quickAddTypeIncome;
+
+  /// No description provided for @incomeAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Income'**
+  String get incomeAddTitle;
+
+  /// No description provided for @incomeEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Income'**
+  String get incomeEditTitle;
+
+  /// No description provided for @incomeTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Income Name'**
+  String get incomeTitleLabel;
+
+  /// No description provided for @incomeTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Freelance design, Weekend part-time'**
+  String get incomeTitleHint;
+
+  /// No description provided for @incomeSourceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Source (optional)'**
+  String get incomeSourceLabel;
+
+  /// No description provided for @incomePresetPartTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Part-time'**
+  String get incomePresetPartTime;
+
+  /// No description provided for @incomePresetFreelance.
+  ///
+  /// In en, this message translates to:
+  /// **'Freelance'**
+  String get incomePresetFreelance;
+
+  /// No description provided for @incomePresetBonus.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus'**
+  String get incomePresetBonus;
+
+  /// No description provided for @incomePresetAllowance.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowance'**
+  String get incomePresetAllowance;
+
+  /// No description provided for @incomePresetInvestment.
+  ///
+  /// In en, this message translates to:
+  /// **'Investment'**
+  String get incomePresetInvestment;
+
+  /// No description provided for @incomePresetOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get incomePresetOther;
+
+  /// No description provided for @btnSaveIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Income'**
+  String get btnSaveIncome;
+
+  /// No description provided for @btnUpdateIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Income'**
+  String get btnUpdateIncome;
+
+  /// No description provided for @snackIncomeSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Income saved'**
+  String get snackIncomeSaved;
+
+  /// No description provided for @snackIncomeUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Income updated'**
+  String get snackIncomeUpdated;
+
+  /// No description provided for @snackIncomeDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Income deleted'**
+  String get snackIncomeDeleted;
+
+  /// No description provided for @deleteIncomeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete income?'**
+  String get deleteIncomeConfirmTitle;
+
+  /// No description provided for @deleteIncomeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This income record will be removed from monthly revenue.'**
+  String get deleteIncomeConfirmBody;
+
+  /// No description provided for @homeExtraIncomeTag.
+  ///
+  /// In en, this message translates to:
+  /// **'+{amount} extra'**
+  String homeExtraIncomeTag(String amount);
+
+  /// No description provided for @revenueBaseSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Base Monthly Revenue'**
+  String get revenueBaseSectionTitle;
+
+  /// No description provided for @revenueExtraIncomesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra Income ({count})'**
+  String revenueExtraIncomesSection(int count);
+
+  /// No description provided for @revenueExtraIncomesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No part-time or freelance income logged this month.'**
+  String get revenueExtraIncomesEmpty;
+
+  /// No description provided for @revenueTotalSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Revenue: {total}'**
+  String revenueTotalSummary(String total);
+
+  /// No description provided for @txFilterTypeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get txFilterTypeAll;
+
+  /// No description provided for @txFilterTypeExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses'**
+  String get txFilterTypeExpenses;
+
+  /// No description provided for @txFilterTypeIncomes.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get txFilterTypeIncomes;
+
+  /// No description provided for @incomeBadgeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get incomeBadgeLabel;
 }
 
 class _AppLocalizationsDelegate

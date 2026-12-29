@@ -779,5 +779,55 @@
     }
   },
   "fixedExpensesDeleteBody": "This stops future monthly auto-entries. Expenses already recorded in past months will stay intact.",
-  "validationDayOfMonth": "Enter a day between 1 and 31"
+  "validationDayOfMonth": "Enter a day between 1 and 31",
+  "quickAddTypeExpense": "Expense",
+  "quickAddTypeIncome": "Income",
+  "incomeAddTitle": "Add Income",
+  "incomeEditTitle": "Edit Income",
+  "incomeTitleLabel": "Income Name",
+  "incomeTitleHint": "e.g., Freelance design, Weekend part-time",
+  "incomeSourceLabel": "Source (optional)",
+  "incomePresetPartTime": "Part-time",
+  "incomePresetFreelance": "Freelance",
+  "incomePresetBonus": "Bonus",
+  "incomePresetAllowance": "Allowance",
+  "incomePresetInvestment": "Investment",
+  "incomePresetOther": "Other",
+  "btnSaveIncome": "Save Income",
+  "btnUpdateIncome": "Update Income",
+  "snackIncomeSaved": "Income saved",
+  "snackIncomeUpdated": "Income updated",
+  "snackIncomeDeleted": "Income deleted",
+  "deleteIncomeConfirmTitle": "Delete income?",
+  "deleteIncomeConfirmBody": "This income record will be removed from monthly revenue.",
+  "homeExtraIncomeTag": "+{amount} extra",
+  "@homeExtraIncomeTag": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "revenueBaseSectionTitle": "Base Monthly Revenue",
+  "revenueExtraIncomesSection": "Extra Income ({count})",
+  "@revenueExtraIncomesSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "revenueExtraIncomesEmpty": "No part-time or freelance income logged this month.",
+  "revenueTotalSummary": "Total Revenue: {total}",
+  "@revenueTotalSummary": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "txFilterTypeAll": "All",
+  "txFilterTypeExpenses": "Expenses",
+  "txFilterTypeIncomes": "Income",
+  "incomeBadgeLabel": "Income"
 }
