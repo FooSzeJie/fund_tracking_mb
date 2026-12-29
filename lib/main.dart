@@ -7,9 +7,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final sessionStorage = SecureAuthSessionStorage();
-  final (storedSession, storedPrefs) = await (
+  final (storedSession, storedPrefs, storedSnapshot) = await (
     sessionStorage.loadSession(),
     sessionStorage.loadPreferences(),
+    sessionStorage.loadSnapshot(),
   ).wait;
 
   runApp(
@@ -20,6 +21,7 @@ Future<void> main() async {
           AppBootstrapData(
             session: storedSession,
             preferences: storedPrefs,
+            snapshot: storedSnapshot,
           ),
         ),
       ],
