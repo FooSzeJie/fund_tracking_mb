@@ -295,6 +295,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
   final Map<String, MonthlyRevenueDto> _monthlyOverrides = {};
   final List<FixedExpenseDto> _fixedExpenses = [];
   final Set<String> _appliedFixedKeys = {};
+  final List<IncomeDto> _incomes = [];
   int _idCounter = 100;
   int logoutCalls = 0;
   int warmUpCalls = 0;
@@ -421,6 +422,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
     }
     final revenue = await getMonthlyRevenue(month);
     final fixed = await listFixedExpenses();
+    final incomes = await listIncomes();
     ExchangeRatesDto? rates;
     try {
       rates = await getExchangeRates(base: profile.baseCurrency);
@@ -435,6 +437,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
       groupSettlements: settlements,
       monthlyRevenue: revenue,
       fixedExpenses: fixed,
+      incomes: incomes,
       exchangeRates: rates,
     );
   }
@@ -1173,6 +1176,104 @@ class FakeFinanceApiClient implements FinanceApiClient {
       appliedCount: created.length,
       createdExpenses: created,
     );
+  }
+
+  @override
+  Future<List<IncomeDto>> listIncomes({DateTime? from, DateTime? to}) async {
+    return List<IncomeDto>.unmodifiable(
+      _incomes.where((inc) {
+        final d = DateTime(
+          inc.incomeDate.year,
+          inc.incomeDate.month,
+          inc.incomeDate.day,
+        );
+        if (from != null &&
+            d.isBefore(DateTime(from.year, from.month, from.day))) {
+          return false;
+        }
+        if (to != null && d.isAfter(DateTime(to.year, to.month, to.day))) {
+          return false;
+        }
+        return true;
+      }),
+    );
+  }
+
+  @override
+  Future<IncomeDto> createIncome({
+    required String title,
+    String source = '',
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime incomeDate,
+    String note = '',
+  }) async {
+    final cur = currency.trim().toUpperCase();
+    final rate = cur == _profile.baseCurrency
+        ? 1.0
+        : (exchangeRate ?? _rate(cur, _profile.baseCurrency));
+    final dto = IncomeDto(
+      id: 'inc-${++_idCounter}',
+      title: title.trim(),
+      source: source.trim(),
+      amount: amount,
+      currency: cur,
+      exchangeRate: rate,
+      baseCurrency: _profile.baseCurrency,
+      baseAmount: double.parse((amount * rate).toStringAsFixed(2)),
+      incomeDate: DateTime(incomeDate.year, incomeDate.month, incomeDate.day),
+      note: note.trim(),
+    );
+    _incomes.insert(0, dto);
+    return dto;
+  }
+
+  @override
+  Future<IncomeDto> updateIncome({
+    required String id,
+    String? title,
+    String? source,
+    double? amount,
+    String? currency,
+    double? exchangeRate,
+    DateTime? incomeDate,
+    String? note,
+  }) async {
+    final idx = _incomes.indexWhere((i) => i.id == id);
+    if (idx < 0) {
+      throw const ApiException(message: 'Income not found', statusCode: 404);
+    }
+    final existing = _incomes[idx];
+    final nextCurrency = currency?.trim().toUpperCase() ?? existing.currency;
+    final nextAmount = amount ?? existing.amount;
+    final nextRate = nextCurrency == _profile.baseCurrency
+        ? 1.0
+        : (exchangeRate ??
+            (nextCurrency != existing.currency
+                ? _rate(nextCurrency, _profile.baseCurrency)
+                : existing.exchangeRate));
+    final updated = IncomeDto(
+      id: existing.id,
+      title: title?.trim() ?? existing.title,
+      source: source?.trim() ?? existing.source,
+      amount: nextAmount,
+      currency: nextCurrency,
+      exchangeRate: nextRate,
+      baseCurrency: _profile.baseCurrency,
+      baseAmount: double.parse((nextAmount * nextRate).toStringAsFixed(2)),
+      incomeDate: incomeDate != null
+          ? DateTime(incomeDate.year, incomeDate.month, incomeDate.day)
+          : existing.incomeDate,
+      note: note?.trim() ?? existing.note,
+    );
+    _incomes[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> deleteIncome(String id) async {
+    _incomes.removeWhere((i) => i.id == id);
   }
 }
 
