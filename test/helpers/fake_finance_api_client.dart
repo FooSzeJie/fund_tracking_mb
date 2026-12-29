@@ -297,6 +297,9 @@ class FakeFinanceApiClient implements FinanceApiClient {
   final Set<String> _appliedFixedKeys = {};
   int _idCounter = 100;
   int logoutCalls = 0;
+  int warmUpCalls = 0;
+  int bootstrapCalls = 0;
+  String? lastRegisterIdempotencyKey;
   final Map<String, String> _pendingResetCodes = {};
   final Map<String, String> _passwordsByEmail = {};
   String lastIssuedResetCode = '123456';
@@ -389,6 +392,54 @@ class FakeFinanceApiClient implements FinanceApiClient {
   }
 
   @override
+  Future<void> warmUp() async {
+    warmUpCalls++;
+  }
+
+  @override
+  Future<BootstrapDto?> getBootstrap({
+    required String month,
+    required String applyMonth,
+  }) async {
+    bootstrapCalls++;
+    await applyFixedExpenses(yearMonth: applyMonth);
+    final profile = await getMe();
+    final categories = await listCategories();
+    final methods = await listPaymentMethods();
+    final groups = await listGroups();
+    final dailyPage = await listExpenses(usageMode: 'DAILY', size: 100);
+    final groupExpenses = <ExpenseDto>[];
+    final settlements = <String, GroupSettlementDto>{};
+    for (final g in groups) {
+      if (g.totalSpent > 0) {
+        final page = await listExpenses(groupId: g.id, size: 100);
+        groupExpenses.addAll(page.content);
+      }
+      if (g.mode == 'SHARED') {
+        settlements[g.id] = await getGroupSettlements(g.id);
+      }
+    }
+    final revenue = await getMonthlyRevenue(month);
+    final fixed = await listFixedExpenses();
+    ExchangeRatesDto? rates;
+    try {
+      rates = await getExchangeRates(base: profile.baseCurrency);
+    } catch (_) {}
+    return BootstrapDto(
+      profile: profile,
+      categories: categories,
+      paymentMethods: methods,
+      groups: groups,
+      dailyExpenses: dailyPage.content,
+      groupExpenses: groupExpenses,
+      groupSettlements: settlements,
+      monthlyRevenue: revenue,
+      fixedExpenses: fixed,
+      exchangeRates: rates,
+    );
+  }
+
+  @override
   Future<AuthSessionDto> login({
     required String email,
     required String password,
@@ -428,7 +479,9 @@ class FakeFinanceApiClient implements FinanceApiClient {
     required double defaultMonthlyRevenue,
     ThemeMode? themeMode,
     String? language,
+    String? idempotencyKey,
   }) async {
+    lastRegisterIdempotencyKey = idempotencyKey;
     final normalizedEmail = email.trim().toLowerCase();
     if (normalizedEmail == 'existing@example.com') {
       throw const ApiException(
