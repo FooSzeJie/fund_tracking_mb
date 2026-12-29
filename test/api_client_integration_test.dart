@@ -485,13 +485,394 @@ void main() {
       await expectLater(
         () => api.login(email: 'a@example.com', password: 'Password123!'),
         throwsA(
-          isA<ApiException>().having(
-            (e) => e.message,
-            'message',
-            contains('Unable to reach the server'),
-          ),
+          isA<ApiException>()
+              .having((e) => e.isNetworkError, 'isNetworkError', isTrue)
+              .having(
+                (e) => e.message,
+                'message',
+                contains('Unable to reach the server'),
+              ),
         ),
       );
+    },
+  );
+
+  test(
+    'Register retries once with the same Idempotency-Key after a mid-flight connection drop and signs in seamlessly',
+    () async {
+      final seenIdempotencyKeys = <String?>[];
+      var registerAttempts = 0;
+
+      final server = await startStubServer((req, body) async {
+        final path = req.uri.path;
+        if (req.method == 'POST' && path == '/api/v1/auth/register') {
+          registerAttempts++;
+          final key = req.headers.value('Idempotency-Key');
+          seenIdempotencyKeys.add(key);
+
+          if (registerAttempts == 1) {
+            // Simulate server committing user during cold start while the mobile
+            // socket drops before the 201 response reaches the device.
+            final socket = await req.response.detachSocket(writeHeaders: false);
+            socket.destroy();
+            return;
+          }
+
+          // Second attempt arrives with the same Idempotency-Key and receives
+          // the replayed session instead of 409 Conflict.
+          expect(key, isNotNull);
+          expect(key, seenIdempotencyKeys.first);
+          await writeJson(req.response, 201, {
+            'tokenType': 'Bearer',
+            'accessToken': 'replayed-access-token',
+            'expiresIn': 900,
+            'refreshToken': 'replayed-refresh-token',
+            'user': {
+              'id': 'user-cold-1',
+              'email': 'coldstart@example.com',
+              'displayName': 'Jayden',
+              'baseCurrency': 'MYR',
+              'defaultMonthlyRevenue': 3000.0,
+              'themeMode': 'SYSTEM',
+              'language': 'en',
+            },
+          });
+          return;
+        }
+
+        if (path == '/api/v1/users/me') {
+          await writeJson(req.response, 200, {
+            'id': 'user-cold-1',
+            'email': 'coldstart@example.com',
+            'displayName': 'Jayden',
+            'baseCurrency': 'MYR',
+            'defaultMonthlyRevenue': 3000.0,
+            'themeMode': 'SYSTEM',
+            'language': 'en',
+          });
+        } else if (path == '/api/v1/categories' ||
+            path == '/api/v1/payment-methods' ||
+            path == '/api/v1/groups' ||
+            path == '/api/v1/fixed-expenses') {
+          await writeJson(req.response, 200, <Object>[]);
+        } else if (path == '/api/v1/expenses') {
+          await writeJson(req.response, 200, {
+            'content': <Object>[],
+            'page': 0,
+            'size': 100,
+            'totalElements': 0,
+            'totalPages': 0,
+            'last': true,
+          });
+        } else if (path.startsWith('/api/v1/monthly-revenues/')) {
+          await writeJson(req.response, 200, {
+            'yearMonth': path.split('/').last,
+            'amount': 3000.0,
+            'currency': 'MYR',
+            'isDefault': true,
+            'note': '',
+          });
+        } else if (path == '/api/v1/exchange/rates') {
+          await writeJson(req.response, 200, {
+            'base': 'MYR',
+            'rates': {'MYR': 1.0},
+            'updatedAt': DateTime.now().toIso8601String(),
+          });
+        } else {
+          await writeJson(req.response, 200, <String, dynamic>{});
+        }
+      });
+      addTearDown(() => server.close(force: true));
+
+      final storage = InMemoryAuthSessionStorage();
+      final container = createContainer(
+        baseUrl: 'http://127.0.0.1:${server.port}/api/v1',
+        storage: storage,
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(financeUiProvider.notifier);
+      await notifier.register(
+        displayName: 'Jayden',
+        email: 'coldstart@example.com',
+        password: 'password123',
+        baseCurrency: 'MYR',
+        defaultMonthlyRevenue: 3000.0,
+        idempotencyKey: 'idem-mobile-retry-123456',
+      );
+
+      expect(registerAttempts, 2);
+      expect(seenIdempotencyKeys, [
+        'idem-mobile-retry-123456',
+        'idem-mobile-retry-123456',
+      ]);
+      final state = container.read(financeUiProvider);
+      expect(state.isAuthenticated, isTrue);
+      expect(state.userEmail, 'coldstart@example.com');
+      expect(state.accessToken, 'replayed-access-token');
+    },
+  );
+
+  test(
+    'warmUp pings /actuator/health without Bearer auth and debounces repeat calls',
+    () async {
+      var healthCalls = 0;
+      final seenAuthHeaders = <String?>[];
+
+      final server = await startStubServer((req, body) async {
+        if (req.uri.path == '/actuator/health') {
+          healthCalls++;
+          seenAuthHeaders.add(req.headers.value(HttpHeaders.authorizationHeader));
+          await writeJson(req.response, 200, {'status': 'UP'});
+          return;
+        }
+        await writeJson(req.response, 404, {'detail': 'Not found'});
+      });
+      addTearDown(() => server.close(force: true));
+
+      final storage = InMemoryAuthSessionStorage();
+      await storage.saveSession(
+        const StoredAuthSession(
+          isAuthenticated: true,
+          userId: 'user-1',
+          userName: 'Alex',
+          userEmail: 'alex@example.com',
+          accessToken: 'should-not-be-sent',
+          refreshToken: 'refresh-1',
+        ),
+      );
+
+      final container = createContainer(
+        baseUrl: 'http://127.0.0.1:${server.port}/api/v1',
+        storage: storage,
+      );
+      addTearDown(container.dispose);
+
+      final api = container.read(financeApiClientProvider);
+      await api.warmUp();
+      await api.warmUp();
+
+      expect(healthCalls, 1);
+      expect(seenAuthHeaders, [null]);
+    },
+  );
+
+  test(
+    'refreshAllData uses single GET /api/v1/bootstrap request, caches snapshot for instant cold start, and clears on signOut',
+    () async {
+      final requestedPaths = <String>[];
+
+      final server = await startStubServer((req, body) async {
+        requestedPaths.add(req.uri.path);
+        if (req.uri.path == '/api/v1/bootstrap') {
+          await writeJson(req.response, 200, {
+            'profile': {
+              'id': 'user-snap-1',
+              'email': 'snap@example.com',
+              'displayName': 'Jayden',
+              'baseCurrency': 'MYR',
+              'defaultMonthlyRevenue': 5000.0,
+              'themeMode': 'LIGHT',
+              'language': 'en',
+              'spendingWarningMode': 'PERCENT',
+              'spendingWarningValue': 80.0,
+            },
+            'categories': [
+              {
+                'id': 'cat-1',
+                'name': 'Food & Beverage',
+                'icon': 'restaurant',
+                'color': '#C84B31',
+                'isSystem': true,
+                'isArchived': false,
+              },
+            ],
+            'paymentMethods': [
+              {
+                'id': 'pm-1',
+                'name': 'TNG',
+                'icon': 'qr_code',
+                'isSystem': true,
+                'isArchived': false,
+              },
+            ],
+            'groups': [
+              {
+                'id': 'grp-1',
+                'name': 'Tokyo Trip',
+                'description': 'Winter holiday',
+                'mode': 'PERSONAL',
+                'currency': 'JPY',
+                'budgetAmount': 100000.0,
+                'totalSpent': 5000.0,
+                'remainingAmount': 95000.0,
+                'isArchived': false,
+                'ownerId': 'user-snap-1',
+                'role': 'OWNER',
+                'memberCount': 1,
+                'createdAt': '2026-12-01T00:00:00Z',
+                'updatedAt': '2026-12-20T00:00:00Z',
+              },
+            ],
+            'dailyExpenses': [
+              {
+                'id': 'exp-daily-1',
+                'usageMode': 'DAILY',
+                'paidByUserId': 'user-snap-1',
+                'paidByDisplayName': 'Jayden',
+                'category': {
+                  'id': 'cat-1',
+                  'name': 'Food & Beverage',
+                  'icon': 'restaurant',
+                  'color': '#C84B31',
+                },
+                'paymentMethod': {
+                  'id': 'pm-1',
+                  'name': 'TNG',
+                  'icon': 'qr_code',
+                },
+                'amount': 25.50,
+                'currency': 'MYR',
+                'exchangeRate': 1.0,
+                'baseCurrency': 'MYR',
+                'baseAmount': 25.50,
+                'expenseDate': '2026-12-29',
+                'title': 'Nasi Lemak',
+                'note': '',
+              },
+            ],
+            'groupExpenses': [
+              {
+                'id': 'exp-grp-1',
+                'usageMode': 'GROUP',
+                'groupId': 'grp-1',
+                'paidByUserId': 'user-snap-1',
+                'paidByDisplayName': 'Jayden',
+                'category': {
+                  'id': 'cat-1',
+                  'name': 'Food & Beverage',
+                  'icon': 'restaurant',
+                  'color': '#C84B31',
+                },
+                'paymentMethod': {
+                  'id': 'pm-1',
+                  'name': 'TNG',
+                  'icon': 'qr_code',
+                },
+                'amount': 5000.0,
+                'currency': 'JPY',
+                'exchangeRate': 0.03,
+                'baseCurrency': 'MYR',
+                'baseAmount': 150.0,
+                'groupCurrency': 'JPY',
+                'groupAmount': 5000.0,
+                'expenseDate': '2026-12-28',
+                'title': 'Ramen',
+                'note': '',
+              },
+            ],
+            'groupSettlements': <String, dynamic>{},
+            'monthlyRevenue': {
+              'yearMonth': '2026-12',
+              'amount': 6200.0,
+              'currency': 'MYR',
+              'isDefault': false,
+              'note': 'Bonus',
+            },
+            'fixedExpenses': <Object>[],
+            'exchangeRates': {
+              'base': 'MYR',
+              'rates': {'MYR': 1.0, 'JPY': 33.33},
+              'updatedAt': '2026-12-29T00:00:00Z',
+            },
+          });
+          return;
+        }
+        if (req.uri.path == '/api/v1/auth/logout') {
+          req.response.statusCode = 204;
+          await req.response.close();
+          return;
+        }
+        await writeJson(req.response, 404, {'detail': 'Not found'});
+      });
+      addTearDown(() => server.close(force: true));
+
+      final storage = InMemoryAuthSessionStorage();
+      const session = StoredAuthSession(
+        isAuthenticated: true,
+        userId: 'user-snap-1',
+        userName: 'Jayden',
+        userEmail: 'snap@example.com',
+        accessToken: 'valid-token',
+        refreshToken: 'valid-refresh',
+      );
+      await storage.saveSession(session);
+
+      final container = createContainer(
+        baseUrl: 'http://127.0.0.1:${server.port}/api/v1',
+        storage: storage,
+        bootstrap: const AppBootstrapData(session: session),
+      );
+      addTearDown(container.dispose);
+
+      // Trigger initial build + microtask refreshAllData
+      container.read(financeUiProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      // Exactly 1 HTTP call (/api/v1/bootstrap) hydrated all state!
+      expect(requestedPaths, ['/api/v1/bootstrap']);
+      final hydrated = container.read(financeUiProvider);
+      expect(hydrated.categories.length, 1);
+      expect(hydrated.groups.length, 1);
+      expect(hydrated.expenses.length, 2);
+      expect(hydrated.spendingWarningMode, SpendingWarningMode.percent);
+
+      // Snapshot persisted locally scoped to user-snap-1
+      final savedSnapshot = await storage.loadSnapshot();
+      expect(savedSnapshot, isNotNull);
+      expect(savedSnapshot!.userId, 'user-snap-1');
+
+      // Simulated cold restart: new container renders cached data on Frame 1
+      // immediately (synchronously) before any network call finishes.
+      final coldRestartContainer = createContainer(
+        baseUrl: 'http://127.0.0.1:1/api/v1',
+        storage: storage,
+        bootstrap: AppBootstrapData(
+          session: session,
+          snapshot: savedSnapshot,
+        ),
+      );
+      addTearDown(coldRestartContainer.dispose);
+
+      final instantState = coldRestartContainer.read(financeUiProvider);
+      expect(instantState.categories.single.name, 'Food & Beverage');
+      expect(instantState.groups.single.name, 'Tokyo Trip');
+      expect(instantState.expenses.length, 2);
+      expect(instantState.spendingWarningMode, SpendingWarningMode.percent);
+      expect(instantState.spendingWarningValue, 80.0);
+
+      // User isolation: a different user session must NEVER hydrate user-snap-1's cache.
+      final otherUserContainer = createContainer(
+        baseUrl: 'http://127.0.0.1:1/api/v1',
+        storage: storage,
+        bootstrap: AppBootstrapData(
+          session: const StoredAuthSession(
+            isAuthenticated: true,
+            userId: 'user-other-2',
+            userName: 'Other',
+            userEmail: 'other@example.com',
+            accessToken: 'other-token',
+          ),
+          snapshot: savedSnapshot,
+        ),
+      );
+      addTearDown(otherUserContainer.dispose);
+      expect(otherUserContainer.read(financeUiProvider).expenses, isEmpty);
+      expect(otherUserContainer.read(financeUiProvider).groups, isEmpty);
+
+      // Sign out clears cached snapshot on disk
+      await container.read(financeUiProvider.notifier).signOut();
+      expect(await storage.loadSnapshot(), isNull);
     },
   );
 }

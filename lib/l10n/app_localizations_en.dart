@@ -1331,4 +1331,99 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get validationDayOfMonth => 'Enter a day between 1 and 31';
+
+  @override
+  String get quickAddTypeExpense => 'Expense';
+
+  @override
+  String get quickAddTypeIncome => 'Income';
+
+  @override
+  String get incomeAddTitle => 'Add Income';
+
+  @override
+  String get incomeEditTitle => 'Edit Income';
+
+  @override
+  String get incomeTitleLabel => 'Income Name';
+
+  @override
+  String get incomeTitleHint => 'e.g., Freelance design, Weekend part-time';
+
+  @override
+  String get incomeSourceLabel => 'Source (optional)';
+
+  @override
+  String get incomePresetPartTime => 'Part-time';
+
+  @override
+  String get incomePresetFreelance => 'Freelance';
+
+  @override
+  String get incomePresetBonus => 'Bonus';
+
+  @override
+  String get incomePresetAllowance => 'Allowance';
+
+  @override
+  String get incomePresetInvestment => 'Investment';
+
+  @override
+  String get incomePresetOther => 'Other';
+
+  @override
+  String get btnSaveIncome => 'Save Income';
+
+  @override
+  String get btnUpdateIncome => 'Update Income';
+
+  @override
+  String get snackIncomeSaved => 'Income saved';
+
+  @override
+  String get snackIncomeUpdated => 'Income updated';
+
+  @override
+  String get snackIncomeDeleted => 'Income deleted';
+
+  @override
+  String get deleteIncomeConfirmTitle => 'Delete income?';
+
+  @override
+  String get deleteIncomeConfirmBody =>
+      'This income record will be removed from monthly revenue.';
+
+  @override
+  String homeExtraIncomeTag(String amount) {
+    return '+$amount extra';
+  }
+
+  @override
+  String get revenueBaseSectionTitle => 'Base Monthly Revenue';
+
+  @override
+  String revenueExtraIncomesSection(int count) {
+    return 'Extra Income ($count)';
+  }
+
+  @override
+  String get revenueExtraIncomesEmpty =>
+      'No part-time or freelance income logged this month.';
+
+  @override
+  String revenueTotalSummary(String total) {
+    return 'Total Revenue: $total';
+  }
+
+  @override
+  String get txFilterTypeAll => 'All';
+
+  @override
+  String get txFilterTypeExpenses => 'Expenses';
+
+  @override
+  String get txFilterTypeIncomes => 'Income';
+
+  @override
+  String get incomeBadgeLabel => 'Income';
 }

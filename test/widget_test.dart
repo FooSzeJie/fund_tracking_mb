@@ -1777,4 +1777,151 @@ void main() {
     );
     expect(find.text('Mobile Fee'), findsOneWidget);
   });
+
+  testWidgets(
+      'Extra income (part-time/freelance) adds into Monthly Revenue, Home Revenue sheet, and Daily Activity',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fakeApi = FakeFinanceApiClient();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(api: fakeApi),
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Baseline seeded Home: Base Revenue RM 5,800.00, Spending RM 627.00, Saved RM 5,173.00
+    expect(find.text('RM 5,800.00'), findsOneWidget);
+    expect(find.text('RM 5,173.00'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_extra_income_tag')), findsNothing);
+
+    // 1. Add a Freelance income (RM 750.00) via Quick Add (+) -> Income
+    await tester.tap(find.byTooltip('Add Expense'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('quick_add_kind_toggle')), findsOneWidget);
+    await tester.tap(find.text('Income'));
+    await tester.pumpAndSettle();
+
+    // Tap Freelance quick preset chip, enter amount & custom title
+    await tester.tap(find.text('Freelance'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount'),
+      '750',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('quick_add_title_field')),
+      'Weekend UI Freelance',
+    );
+    await tester.ensureVisible(find.text('Save Income'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Income'));
+    await tester.pumpAndSettle();
+
+    // Home Monthly Revenue = 5800 + 750 = 6550; Total Saved = 5173 + 750 = 5923
+    expect(find.text('RM 6,550.00'), findsOneWidget);
+    expect(find.text('RM 5,923.00'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_extra_income_tag')), findsOneWidget);
+    expect(find.text('+RM 750.00 extra'), findsOneWidget);
+
+    // 2. Tap Monthly Revenue card -> shows Base Monthly Revenue (5800.00) + Extra Income (1)
+    await tester.tap(find.text('Monthly Revenue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Base Monthly Revenue'), findsOneWidget);
+    expect(find.text('Total Revenue: RM 6,550.00'), findsOneWidget);
+    expect(find.text('Extra Income (1)'), findsOneWidget);
+    expect(find.text('Weekend UI Freelance'), findsOneWidget);
+
+    // Add a second Part-time income (RM 250.00) directly from the Monthly Revenue sheet
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('revenue_sheet_add_income_btn')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('revenue_sheet_add_income_btn')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Part-time'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('income_amount_field')),
+      '250',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('income_title_field')),
+      'Cafe Shift',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('income_save_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('income_save_btn')));
+    await tester.pumpAndSettle();
+
+    // Revenue sheet updates live: Total Revenue = 5800 + 750 + 250 = 6800, Extra Income (2)
+    expect(find.text('Total Revenue: RM 6,800.00'), findsOneWidget);
+    expect(find.text('Extra Income (2)'), findsOneWidget);
+    expect(find.text('Cafe Shift'), findsOneWidget);
+
+    // Set Base Monthly Revenue to 0 (full-time freelancer scenario) and save
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('revenue_base_amount_field')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('revenue_base_amount_field')),
+      '0',
+    );
+    await tester.ensureVisible(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    // Home now reflects RM 1,000.00 revenue (purely from extra income) and RM 373.00 saved
+    expect(find.text('RM 1,000.00'), findsOneWidget);
+    expect(find.text('RM 373.00'), findsOneWidget);
+    expect(find.text('+RM 1,000.00 extra'), findsOneWidget);
+
+    // 3. Daily Activity shows green +RM income entries and supports Income / Expenses filters
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('Weekend UI Freelance'), findsOneWidget);
+    expect(find.text('Cafe Shift'), findsOneWidget);
+    expect(find.text('Chicken rice & iced tea'), findsOneWidget);
+
+    // Filter to Income only -> hides expense, shows both incomes
+    final incomesChip = find.byKey(const ValueKey('activity_type_incomes_chip'));
+    await tester.ensureVisible(incomesChip);
+    await tester.pumpAndSettle();
+    await tester.tap(incomesChip);
+    await tester.pumpAndSettle();
+    expect(find.text('Weekend UI Freelance'), findsOneWidget);
+    expect(find.text('Cafe Shift'), findsOneWidget);
+    expect(find.text('Chicken rice & iced tea'), findsNothing);
+
+    // Tap Cafe Shift to edit & delete it
+    await tester.tap(find.text('Cafe Shift'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('income_editor_delete_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cafe Shift'), findsNothing);
+    expect(find.text('Weekend UI Freelance'), findsOneWidget);
+
+    // Filter to Expenses only -> hides income, shows expense
+    final expensesChip =
+        find.byKey(const ValueKey('activity_type_expenses_chip'));
+    await tester.ensureVisible(expensesChip);
+    await tester.pumpAndSettle();
+    await tester.tap(expensesChip);
+    await tester.pumpAndSettle();
+    expect(find.text('Weekend UI Freelance'), findsNothing);
+    expect(find.text('Chicken rice & iced tea'), findsOneWidget);
+  });
 }

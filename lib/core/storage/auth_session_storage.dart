@@ -110,16 +110,44 @@ class StoredUserPreferences {
   }
 }
 
+/// Encrypted user-scoped snapshot of the last hydrated finance data so
+/// authenticated cold starts render immediately while live sync runs.
+class StoredFinanceSnapshot {
+  const StoredFinanceSnapshot({
+    required this.userId,
+    required this.data,
+  });
+
+  final String userId;
+  final Map<String, dynamic> data;
+
+  Map<String, dynamic> toJson() => {
+        'userId': userId,
+        'data': data,
+      };
+
+  static StoredFinanceSnapshot? fromJson(Map<String, dynamic> json) {
+    final userId = (json['userId'] as String?)?.trim();
+    final data = json['data'];
+    if (userId == null || userId.isEmpty || data is! Map<String, dynamic>) {
+      return null;
+    }
+    return StoredFinanceSnapshot(userId: userId, data: data);
+  }
+}
+
 /// Hydrated synchronously before `runApp` in `main.dart` so frame 1 has zero
-/// auth/theme/locale flicker.
+/// auth/theme/locale/data flicker.
 class AppBootstrapData {
   const AppBootstrapData({
     this.session,
     this.preferences = const StoredUserPreferences(),
+    this.snapshot,
   });
 
   final StoredAuthSession? session;
   final StoredUserPreferences preferences;
+  final StoredFinanceSnapshot? snapshot;
 }
 
 /// Abstract storage contract so production uses `FlutterSecureStorage` while
@@ -131,6 +159,10 @@ abstract class AuthSessionStorage {
 
   Future<StoredUserPreferences> loadPreferences();
   Future<void> savePreferences(StoredUserPreferences preferences);
+
+  Future<StoredFinanceSnapshot?> loadSnapshot();
+  Future<void> saveSnapshot(StoredFinanceSnapshot snapshot);
+  Future<void> clearSnapshot();
 }
 
 /// Encrypted device storage backed by `flutter_secure_storage` (Android KeyStore / iOS Keychain).
@@ -143,6 +175,7 @@ class SecureAuthSessionStorage implements AuthSessionStorage {
 
   static const String _sessionKey = 'pft_auth_session_v1';
   static const String _prefsKey = 'pft_user_prefs_v1';
+  static const String _snapshotKey = 'pft_finance_snapshot_v1';
 
   final FlutterSecureStorage _storage;
 
@@ -223,6 +256,49 @@ class SecureAuthSessionStorage implements AuthSessionStorage {
       // Ignore transient platform keystore failure.
     }
   }
+
+  @override
+  Future<StoredFinanceSnapshot?> loadSnapshot() async {
+    try {
+      final raw = await _storage.read(key: _snapshotKey);
+      if (raw == null || raw.trim().isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      return StoredFinanceSnapshot.fromJson(decoded);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    } on FormatException {
+      await clearSnapshot();
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveSnapshot(StoredFinanceSnapshot snapshot) async {
+    try {
+      await _storage.write(
+        key: _snapshotKey,
+        value: jsonEncode(snapshot.toJson()),
+      );
+    } on MissingPluginException {
+      // Safe no-op in non-platform test environments.
+    } on PlatformException {
+      // Ignore transient platform keystore failure.
+    }
+  }
+
+  @override
+  Future<void> clearSnapshot() async {
+    try {
+      await _storage.delete(key: _snapshotKey);
+    } on MissingPluginException {
+      // Safe no-op in non-platform test environments.
+    } on PlatformException {
+      // Ignore transient platform keystore failure.
+    }
+  }
 }
 
 /// Deterministic in-memory implementation for unit/widget restart tests.
@@ -230,11 +306,14 @@ class InMemoryAuthSessionStorage implements AuthSessionStorage {
   InMemoryAuthSessionStorage({
     StoredAuthSession? initialSession,
     StoredUserPreferences initialPreferences = const StoredUserPreferences(),
+    StoredFinanceSnapshot? initialSnapshot,
   })  : _session = initialSession,
-        _preferences = initialPreferences;
+        _preferences = initialPreferences,
+        _snapshot = initialSnapshot;
 
   StoredAuthSession? _session;
   StoredUserPreferences _preferences;
+  StoredFinanceSnapshot? _snapshot;
 
   @override
   Future<StoredAuthSession?> loadSession() async => _session;
@@ -255,6 +334,19 @@ class InMemoryAuthSessionStorage implements AuthSessionStorage {
   @override
   Future<void> savePreferences(StoredUserPreferences preferences) async {
     _preferences = preferences;
+  }
+
+  @override
+  Future<StoredFinanceSnapshot?> loadSnapshot() async => _snapshot;
+
+  @override
+  Future<void> saveSnapshot(StoredFinanceSnapshot snapshot) async {
+    _snapshot = snapshot;
+  }
+
+  @override
+  Future<void> clearSnapshot() async {
+    _snapshot = null;
   }
 }
 

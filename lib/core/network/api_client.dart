@@ -14,16 +14,21 @@ class ApiException implements Exception {
     required this.message,
     this.statusCode,
     this.fieldErrors = const {},
+    this.isTimeout = false,
+    this.isNetworkError = false,
   });
 
   final String message;
   final int? statusCode;
   final Map<String, String> fieldErrors;
+  final bool isTimeout;
+  final bool isNetworkError;
 
   bool get isUnauthorized => statusCode == 401;
   bool get isForbidden => statusCode == 403;
   bool get isNotFound => statusCode == 404;
   bool get isConflict => statusCode == 409;
+  bool get isTransientConnectionFailure => isTimeout || isNetworkError;
 
   factory ApiException.fromDio(DioException error) {
     final statusCode = error.response?.statusCode;
@@ -64,10 +69,12 @@ class ApiException implements Exception {
       case DioExceptionType.receiveTimeout:
         return const ApiException(
           message: 'Connection timed out. Please check your server and network.',
+          isTimeout: true,
         );
       case DioExceptionType.connectionError:
         return const ApiException(
           message: 'Unable to reach the server. Make sure the backend is running.',
+          isNetworkError: true,
         );
       case DioExceptionType.cancel:
         return const ApiException(message: 'Request was cancelled.');
@@ -77,6 +84,7 @@ class ApiException implements Exception {
               ? 'Server returned HTTP $statusCode.'
               : 'Network request failed. Please try again.',
           statusCode: statusCode,
+          isNetworkError: statusCode == null,
         );
     }
   }
@@ -113,8 +121,9 @@ final apiDioProvider = Provider<Dio>((ref) {
 
   final baseOptions = BaseOptions(
     baseUrl: env.apiBaseUrl,
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(seconds: 20),
+    connectTimeout: const Duration(seconds: 20),
+    sendTimeout: const Duration(seconds: 20),
+    receiveTimeout: const Duration(seconds: 45),
     headers: {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
@@ -185,7 +194,8 @@ final apiDioProvider = Provider<Dio>((ref) {
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) async {
-        if (!_isPublicAuthPath(options.path)) {
+        final skipAuth = options.extra['_skipAuth'] == true;
+        if (!skipAuth && !_isPublicAuthPath(options.path)) {
           final session = await sessionStorage.loadSession();
           final token = session?.accessToken;
           if (token != null && token.isNotEmpty) {
@@ -198,8 +208,12 @@ final apiDioProvider = Provider<Dio>((ref) {
         final request = error.requestOptions;
         final isUnauthorized = error.response?.statusCode == 401;
         final alreadyRetried = request.extra['_authRetried'] == true;
+        final skipAuth = request.extra['_skipAuth'] == true;
 
-        if (!isUnauthorized || alreadyRetried || _isPublicAuthPath(request.path)) {
+        if (!isUnauthorized ||
+            alreadyRetried ||
+            skipAuth ||
+            _isPublicAuthPath(request.path)) {
           handler.next(error);
           return;
         }

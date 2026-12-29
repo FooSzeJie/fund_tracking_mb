@@ -44,6 +44,44 @@ String spendingWarningModeToApi(SpendingWarningMode mode) {
   }
 }
 
+class IncomeItem {
+  const IncomeItem({
+    required this.id,
+    required this.title,
+    required this.source,
+    required this.amount,
+    required this.currency,
+    required this.exchangeRate,
+    required this.baseAmount,
+    required this.date,
+    this.note = '',
+  });
+
+  final String id;
+  final String title;
+  final String source;
+  final double amount;
+  final String currency;
+  final double exchangeRate;
+  final double baseAmount;
+  final DateTime date;
+  final String note;
+
+  factory IncomeItem.fromDto(IncomeDto dto) {
+    return IncomeItem(
+      id: dto.id,
+      title: dto.title,
+      source: dto.source,
+      amount: dto.amount,
+      currency: dto.currency,
+      exchangeRate: dto.exchangeRate,
+      baseAmount: dto.baseAmount,
+      date: dto.incomeDate,
+      note: dto.note,
+    );
+  }
+}
+
 class FixedExpenseItem {
   const FixedExpenseItem({
     required this.id,
@@ -378,6 +416,7 @@ class FinanceUiState {
     required this.paymentMethods,
     required this.groups,
     required this.expenses,
+    this.incomes = const [],
     this.fixedExpenses = const [],
     this.spendingWarningMode = SpendingWarningMode.none,
     this.spendingWarningValue,
@@ -406,6 +445,7 @@ class FinanceUiState {
   final List<PaymentMethodItem> paymentMethods;
   final List<TravelGroup> groups;
   final List<ExpenseItem> expenses;
+  final List<IncomeItem> incomes;
   final List<FixedExpenseItem> fixedExpenses;
   final SpendingWarningMode spendingWarningMode;
   final double? spendingWarningValue;
@@ -436,6 +476,7 @@ class FinanceUiState {
     List<PaymentMethodItem>? paymentMethods,
     List<TravelGroup>? groups,
     List<ExpenseItem>? expenses,
+    List<IncomeItem>? incomes,
     List<FixedExpenseItem>? fixedExpenses,
     SpendingWarningMode? spendingWarningMode,
     double? spendingWarningValue,
@@ -467,6 +508,7 @@ class FinanceUiState {
       paymentMethods: paymentMethods ?? this.paymentMethods,
       groups: groups ?? this.groups,
       expenses: expenses ?? this.expenses,
+      incomes: incomes ?? this.incomes,
       fixedExpenses: fixedExpenses ?? this.fixedExpenses,
       spendingWarningMode: spendingWarningMode ?? this.spendingWarningMode,
       spendingWarningValue: clearSpendingWarningValue
@@ -493,9 +535,35 @@ class FinanceUiState {
   bool get isDefaultRevenueForSelectedMonth =>
       selectedMonthRevenueOverride == null;
 
-  /// Effective monthly revenue: per-month override if present, else user default.
-  double get monthlyRevenue =>
+  /// Base monthly revenue: per-month override if present, else user default (can be 0).
+  double get baseMonthlyRevenue =>
       selectedMonthRevenueOverride?.amount ?? defaultMonthlyRevenue;
+
+  /// All extra / irregular income records sorted newest date first.
+  List<IncomeItem> get allIncomes {
+    return List<IncomeItem>.from(incomes)
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  /// Extra incomes recorded in the currently selected Home month.
+  List<IncomeItem> get incomesInSelectedMonth {
+    return incomes
+        .where(
+          (i) =>
+              i.date.year == selectedMonth.year &&
+              i.date.month == selectedMonth.month,
+        )
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  /// Sum of extra / part-time / freelance income for the selected month in base currency.
+  double get monthlyExtraIncome {
+    return incomesInSelectedMonth.fold(0.0, (sum, i) => sum + i.baseAmount);
+  }
+
+  /// Effective total monthly revenue: base monthly revenue + extra incomes for the month.
+  double get monthlyRevenue => baseMonthlyRevenue + monthlyExtraIncome;
 
   /// Dynamic currency list fed by backend `/api/v1/exchange/rates`, falling back
   /// to core defaults while offline or before login.
@@ -780,8 +848,11 @@ class _GroupUiMeta {
 /// Live Riverpod state notifier backed by the Spring Boot `/api/v1` REST API.
 /// Contains zero mock/demo data.
 class FinanceUiNotifier extends Notifier<FinanceUiState> {
+  static const int _maxCachedExpenses = 250;
+
   final Map<String, _GroupUiMeta> _groupUiMeta = {};
   final Set<String> _loadedRevenueMonths = {};
+  final Set<String> _appliedFixedExpenseMonths = {};
   StreamSubscription<void>? _sessionExpiredSub;
 
   FinanceApiClient get _api => ref.read(financeApiClientProvider);
@@ -805,6 +876,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     final bootstrap = ref.watch(appBootstrapDataProvider);
     final storedSession = bootstrap?.session;
     final storedPrefs = bootstrap?.preferences;
+    final storedSnapshot = bootstrap?.snapshot;
 
     _sessionExpiredSub?.cancel();
     _sessionExpiredSub =
@@ -819,11 +891,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         storedSession.isAuthenticated &&
         (storedSession.accessToken ?? '').isNotEmpty;
 
-    if (hasValidSession) {
-      Future.microtask(refreshAllData);
-    }
-
-    return FinanceUiState(
+    final baseState = FinanceUiState(
       isAuthenticated: hasValidSession,
       userId: storedSession?.userId,
       userName: storedSession?.userName ?? '',
@@ -841,11 +909,26 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       groups: const [],
       expenses: const [],
     );
+
+    final initialState = (hasValidSession &&
+            storedSnapshot != null &&
+            storedSession.userId != null &&
+            storedSnapshot.userId == storedSession.userId)
+        ? _hydrateFromSnapshot(baseState, storedSnapshot.data)
+        : baseState;
+
+    if (hasValidSession) {
+      Future.microtask(refreshAllData);
+    }
+
+    return initialState;
   }
 
   void _handleSessionExpired() {
     _groupUiMeta.clear();
     _loadedRevenueMonths.clear();
+    _appliedFixedExpenseMonths.clear();
+    unawaited(ref.read(authSessionStorageProvider).clearSnapshot());
     state = state.copyWith(
       isAuthenticated: false,
       clearUserId: true,
@@ -856,6 +939,9 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       paymentMethods: const [],
       groups: const [],
       expenses: const [],
+      fixedExpenses: const [],
+      spendingWarningMode: SpendingWarningMode.none,
+      clearSpendingWarningValue: true,
       monthlyRevenues: const {},
       exchangeRates: const {},
       isSyncing: false,
@@ -874,8 +960,364 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         );
   }
 
+  Future<void> _persistSnapshot() {
+    final uid = state.userId;
+    if (!state.isAuthenticated || uid == null || uid.isEmpty) {
+      return Future<void>.value();
+    }
+
+    final sortedExpenses = List<ExpenseItem>.from(state.expenses)
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final cappedExpenses = sortedExpenses.length > _maxCachedExpenses
+        ? sortedExpenses.sublist(0, _maxCachedExpenses)
+        : sortedExpenses;
+
+    final data = <String, dynamic>{
+      'baseCurrency': state.baseCurrency,
+      'defaultMonthlyRevenue': state.defaultMonthlyRevenue,
+      'spendingWarningMode':
+          spendingWarningModeToApi(state.spendingWarningMode),
+      'spendingWarningValue': state.spendingWarningValue,
+      'exchangeRatesBase': state.exchangeRatesBase,
+      'exchangeRates': state.exchangeRates,
+      'categories': state.categories
+          .map(
+            (c) => {
+              'id': c.id,
+              'name': c.name,
+              'iconKey': IconColorMapper.keyFromIcon(c.icon),
+              'colorHex': IconColorMapper.hexFromColor(c.color),
+              'isSystem': c.isSystem,
+            },
+          )
+          .toList(),
+      'paymentMethods': state.paymentMethods
+          .map(
+            (pm) => {
+              'id': pm.id,
+              'name': pm.name,
+              'iconKey': IconColorMapper.keyFromIcon(
+                pm.icon,
+                fallback: 'wallet',
+              ),
+              'isSystem': pm.isSystem,
+            },
+          )
+          .toList(),
+      'groups': state.groups
+          .map(
+            (g) => {
+              'id': g.id,
+              'name': g.name,
+              'description': g.description,
+              'mode': g.mode == GroupMode.shared ? 'SHARED' : 'PERSONAL',
+              'inviteCode': g.inviteCode,
+              'currency': g.currency,
+              'homeCurrency': g.homeCurrency,
+              'budgetAmount': g.budgetAmount,
+              'startDate': g.startDate.toIso8601String(),
+              'endDate': g.endDate.toIso8601String(),
+              'memberCount': g.memberCount,
+              'isOwner': g.isOwner,
+              'updatedAt': g.updatedAt.toIso8601String(),
+              'lastTouchedAt': g.lastTouchedAt.toIso8601String(),
+              'sortOrder': g.sortOrder,
+              'isVisible': g.isVisible,
+              'members': g.members
+                  .map(
+                    (m) => {
+                      'userId': m.userId,
+                      'name': m.name,
+                      'paid': m.paid,
+                      'share': m.share,
+                      'netBalance': m.netBalance,
+                    },
+                  )
+                  .toList(),
+            },
+          )
+          .toList(),
+      'expenses': cappedExpenses
+          .map(
+            (e) => {
+              'id': e.id,
+              'scope': e.scope == ExpenseScope.group ? 'GROUP' : 'DAILY',
+              'amount': e.amount,
+              'currency': e.currency,
+              'exchangeRate': e.exchangeRate,
+              'baseAmount': e.baseAmount,
+              'groupAmount': e.groupAmount,
+              'categoryId': e.categoryId,
+              'paymentMethodId': e.paymentMethodId,
+              'groupId': e.groupId,
+              'date': e.date.toIso8601String(),
+              'title': e.title,
+              'note': e.note,
+            },
+          )
+          .toList(),
+      'fixedExpenses': state.fixedExpenses
+          .map(
+            (f) => {
+              'id': f.id,
+              'categoryId': f.categoryId,
+              'paymentMethodId': f.paymentMethodId,
+              'title': f.title,
+              'amount': f.amount,
+              'currency': f.currency,
+              'dayOfMonth': f.dayOfMonth,
+              'active': f.active,
+              'note': f.note,
+            },
+          )
+          .toList(),
+      'incomes': state.incomes
+          .map(
+            (i) => {
+              'id': i.id,
+              'title': i.title,
+              'source': i.source,
+              'amount': i.amount,
+              'currency': i.currency,
+              'exchangeRate': i.exchangeRate,
+              'baseAmount': i.baseAmount,
+              'date': i.date.toIso8601String(),
+              'note': i.note,
+            },
+          )
+          .toList(),
+      'monthlyRevenues': {
+        for (final entry in state.monthlyRevenues.entries)
+          entry.key: {
+            'yearMonth': entry.value.yearMonth,
+            'amount': entry.value.amount,
+            'note': entry.value.note,
+          },
+      },
+    };
+
+    return ref.read(authSessionStorageProvider).saveSnapshot(
+          StoredFinanceSnapshot(userId: uid, data: data),
+        );
+  }
+
+  FinanceUiState _hydrateFromSnapshot(
+    FinanceUiState base,
+    Map<String, dynamic> data,
+  ) {
+    try {
+      final categories = (data['categories'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (c) => CategoryItem(
+              id: c['id'].toString(),
+              name: (c['name'] as String? ?? '').trim(),
+              icon: IconColorMapper.iconFromKey(c['iconKey'] as String?),
+              color: IconColorMapper.colorFromHex(c['colorHex'] as String?),
+              isSystem: c['isSystem'] as bool? ?? false,
+            ),
+          )
+          .toList();
+
+      final paymentMethods =
+          (data['paymentMethods'] as List<dynamic>? ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (pm) => PaymentMethodItem(
+                  id: pm['id'].toString(),
+                  name: (pm['name'] as String? ?? '').trim(),
+                  icon: IconColorMapper.iconFromKey(
+                    pm['iconKey'] as String?,
+                    fallback: Icons.account_balance_wallet_outlined,
+                  ),
+                  isSystem: pm['isSystem'] as bool? ?? false,
+                ),
+              )
+              .toList();
+
+      final now = DateTime.now();
+      final groups = <TravelGroup>[];
+      final rawGroups = data['groups'] as List<dynamic>? ?? const [];
+      for (var i = 0; i < rawGroups.length; i++) {
+        final g = rawGroups[i];
+        if (g is! Map<String, dynamic>) continue;
+        final id = g['id'].toString();
+        final updatedAt =
+            DateTime.tryParse(g['updatedAt']?.toString() ?? '') ?? now;
+        final lastTouchedAt =
+            DateTime.tryParse(g['lastTouchedAt']?.toString() ?? '') ??
+                updatedAt;
+        final sortOrder = (g['sortOrder'] as num?)?.toInt() ?? i;
+        final isVisible = g['isVisible'] as bool? ?? true;
+        _groupUiMeta[id] = _GroupUiMeta(
+          sortOrder: sortOrder,
+          isVisible: isVisible,
+          lastTouchedAt: lastTouchedAt,
+        );
+
+        final members = (g['members'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(
+              (m) => GroupMemberSplit(
+                userId: m['userId']?.toString() ?? '',
+                name: (m['name'] as String? ?? '').trim(),
+                paid: (m['paid'] as num? ?? 0).toDouble(),
+                share: (m['share'] as num? ?? 0).toDouble(),
+                netBalance: (m['netBalance'] as num?)?.toDouble(),
+              ),
+            )
+            .toList();
+
+        groups.add(
+          TravelGroup(
+            id: id,
+            name: (g['name'] as String? ?? '').trim(),
+            description: (g['description'] as String?) ?? '',
+            mode: (g['mode'] as String? ?? 'PERSONAL').toUpperCase() == 'SHARED'
+                ? GroupMode.shared
+                : GroupMode.personal,
+            inviteCode: g['inviteCode'] as String?,
+            currency: (g['currency'] as String? ?? 'MYR').toUpperCase(),
+            homeCurrency: (g['homeCurrency'] as String?)?.toUpperCase(),
+            budgetAmount: (g['budgetAmount'] as num? ?? 0).toDouble(),
+            startDate:
+                DateTime.tryParse(g['startDate']?.toString() ?? '') ?? now,
+            endDate: DateTime.tryParse(g['endDate']?.toString() ?? '') ?? now,
+            members: members,
+            memberCount: (g['memberCount'] as num? ?? 1).toInt(),
+            isOwner: g['isOwner'] as bool? ?? true,
+            updatedAt: updatedAt,
+            lastTouchedAt: lastTouchedAt,
+            sortOrder: sortOrder,
+            isVisible: isVisible,
+          ),
+        );
+      }
+
+      final expenses = (data['expenses'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((e) {
+            final parsedDate =
+                DateTime.tryParse(e['date']?.toString() ?? '') ?? now;
+            return ExpenseItem(
+              id: e['id'].toString(),
+              scope: (e['scope'] as String? ?? 'DAILY').toUpperCase() == 'GROUP'
+                  ? ExpenseScope.group
+                  : ExpenseScope.daily,
+              amount: (e['amount'] as num? ?? 0).toDouble(),
+              currency: (e['currency'] as String? ?? 'MYR').toUpperCase(),
+              exchangeRate: (e['exchangeRate'] as num? ?? 1).toDouble(),
+              baseAmount: (e['baseAmount'] as num? ?? 0).toDouble(),
+              groupAmount: (e['groupAmount'] as num?)?.toDouble(),
+              categoryId: e['categoryId']?.toString() ?? '',
+              paymentMethodId: e['paymentMethodId']?.toString() ?? '',
+              groupId: e['groupId']?.toString(),
+              date: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
+              title: (e['title'] as String? ?? '').trim(),
+              note: (e['note'] as String?) ?? '',
+            );
+          })
+          .toList();
+
+      final fixedExpenses =
+          (data['fixedExpenses'] as List<dynamic>? ?? const [])
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (f) => FixedExpenseItem(
+                  id: f['id'].toString(),
+                  categoryId: f['categoryId']?.toString() ?? '',
+                  paymentMethodId: f['paymentMethodId']?.toString() ?? '',
+                  title: (f['title'] as String? ?? '').trim(),
+                  amount: (f['amount'] as num? ?? 0).toDouble(),
+                  currency: (f['currency'] as String? ?? 'MYR').toUpperCase(),
+                  dayOfMonth: (f['dayOfMonth'] as num? ?? 1).toInt(),
+                  active: f['active'] as bool? ?? true,
+                  note: (f['note'] as String?) ?? '',
+                ),
+              )
+              .toList();
+
+      final incomes = (data['incomes'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((i) {
+            final parsedDate =
+                DateTime.tryParse(i['date']?.toString() ?? '') ?? now;
+            return IncomeItem(
+              id: i['id'].toString(),
+              title: (i['title'] as String? ?? '').trim(),
+              source: (i['source'] as String? ?? '').trim(),
+              amount: (i['amount'] as num? ?? 0).toDouble(),
+              currency: (i['currency'] as String? ?? 'MYR').toUpperCase(),
+              exchangeRate: (i['exchangeRate'] as num? ?? 1).toDouble(),
+              baseAmount: (i['baseAmount'] as num? ?? 0).toDouble(),
+              date: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
+              note: (i['note'] as String?) ?? '',
+            );
+          })
+          .toList();
+
+      final revenues = <String, MonthlyRevenueEntry>{};
+      final rawRevenues =
+          data['monthlyRevenues'] as Map<String, dynamic>? ?? const {};
+      for (final entry in rawRevenues.entries) {
+        final val = entry.value;
+        if (val is Map<String, dynamic>) {
+          final ym = (val['yearMonth'] as String? ?? entry.key).trim();
+          revenues[ym] = MonthlyRevenueEntry(
+            yearMonth: ym,
+            amount: (val['amount'] as num? ?? 0).toDouble(),
+            note: (val['note'] as String?) ?? '',
+          );
+          _loadedRevenueMonths.add(ym);
+        }
+      }
+
+      final rates = <String, double>{};
+      final rawRates =
+          data['exchangeRates'] as Map<String, dynamic>? ?? const {};
+      for (final entry in rawRates.entries) {
+        if (entry.value is num) {
+          rates[entry.key.toUpperCase()] = (entry.value as num).toDouble();
+        }
+      }
+
+      final warningMode = spendingWarningModeFromApi(
+        data['spendingWarningMode'] as String? ?? 'NONE',
+      );
+      final warningVal = (data['spendingWarningValue'] as num?)?.toDouble();
+
+      return base.copyWith(
+        baseCurrency: (data['baseCurrency'] as String?)?.toUpperCase() ??
+            base.baseCurrency,
+        defaultMonthlyRevenue:
+            (data['defaultMonthlyRevenue'] as num?)?.toDouble() ??
+                base.defaultMonthlyRevenue,
+        categories: categories,
+        paymentMethods: paymentMethods,
+        groups: groups,
+        expenses: expenses,
+        incomes: incomes,
+        fixedExpenses: fixedExpenses,
+        monthlyRevenues: revenues,
+        spendingWarningMode: warningMode,
+        spendingWarningValue: warningVal,
+        clearSpendingWarningValue: warningVal == null,
+        exchangeRatesBase:
+            (data['exchangeRatesBase'] as String?)?.toUpperCase() ??
+                base.exchangeRatesBase,
+        exchangeRates: rates,
+      );
+    } catch (_) {
+      return base;
+    }
+  }
+
   Future<void> _applyAuthSession(AuthSessionDto auth) async {
     final user = auth.user;
+    if (state.userId != null && state.userId != user.id) {
+      await ref.read(authSessionStorageProvider).clearSnapshot();
+    }
+    _appliedFixedExpenseMonths.clear();
 
     await ref.read(authSessionStorageProvider).saveSession(
           StoredAuthSession(
@@ -924,16 +1366,39 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     required String password,
     required String baseCurrency,
     required double defaultMonthlyRevenue,
+    String? idempotencyKey,
   }) async {
-    final auth = await _api.register(
-      email: email,
-      password: password,
-      displayName: displayName,
-      baseCurrency: baseCurrency,
-      defaultMonthlyRevenue: defaultMonthlyRevenue,
-      themeMode: state.themeMode,
-      language: state.locale.languageCode,
-    );
+    final effectiveKey =
+        (idempotencyKey != null && idempotencyKey.trim().isNotEmpty)
+            ? idempotencyKey.trim()
+            : null;
+
+    Future<AuthSessionDto> sendRegister() => _api.register(
+          email: email,
+          password: password,
+          displayName: displayName,
+          baseCurrency: baseCurrency,
+          defaultMonthlyRevenue: defaultMonthlyRevenue,
+          themeMode: state.themeMode,
+          language: state.locale.languageCode,
+          idempotencyKey: effectiveKey,
+        );
+
+    AuthSessionDto auth;
+    try {
+      auth = await sendRegister();
+    } on ApiException catch (e) {
+      // Safe single retry when an Idempotency-Key is attached and the first
+      // attempt timed out or dropped mid-flight (e.g., Cloud Run cold start
+      // or mobile network switch). If the server already committed the user,
+      // the idempotent replay returns a valid session instead of HTTP 409.
+      if (effectiveKey != null && e.isTransientConnectionFailure) {
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        auth = await sendRegister();
+      } else {
+        rethrow;
+      }
+    }
     await _applyAuthSession(auth);
   }
 
@@ -949,6 +1414,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     }
 
     await ref.read(authSessionStorageProvider).clearSession();
+    await ref.read(authSessionStorageProvider).clearSnapshot();
     _handleSessionExpired();
   }
 
@@ -963,71 +1429,127 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     try {
       final selectedMonthKey = state.selectedMonthKey;
       final currentMonthKey = FinanceUiState.yearMonthKey(DateTime.now());
-      final initialBaseCurrency = state.baseCurrency;
 
-      // Idempotently auto-apply active fixed monthly expenses for the current month
-      // before fetching daily expenses so they appear immediately.
-      try {
-        await _api.applyFixedExpenses(yearMonth: currentMonthKey);
-      } catch (_) {}
+      // Fast path: 1 single GZIP-compressed HTTP request (/api/v1/bootstrap)
+      // that also idempotently applies active fixed expenses server-side.
+      final bootstrap = await _api.getBootstrap(
+        month: selectedMonthKey,
+        applyMonth: currentMonthKey,
+      );
 
-      final (
-        profile,
-        categories,
-        methods,
-        groupDtos,
-        dailyExpenses,
-        monthRevenue,
-        fixedExpenseDtos,
-        initialRatesDto,
-      ) = await (
-        _api.getMe(),
-        _api.listCategories(),
-        _api.listPaymentMethods(),
-        _api.listGroups(),
-        _fetchAllExpenses(usageMode: 'DAILY'),
-        _api.getMonthlyRevenue(selectedMonthKey),
-        _api
-            .listFixedExpenses()
-            .then<List<FixedExpenseDto>>((v) => v)
-            .catchError((_) => const <FixedExpenseDto>[]),
-        _api
-            .getExchangeRates(base: initialBaseCurrency)
-            .then<ExchangeRatesDto?>((v) => v)
-            .catchError((_) => null),
-      ).wait;
+      late final UserProfileDto profile;
+      late final List<CategoryDto> categories;
+      late final List<PaymentMethodDto> methods;
+      late final List<GroupDto> groupDtos;
+      late final List<ExpenseItem> allExpenses;
+      late final MonthlyRevenueDto monthRevenue;
+      late final List<FixedExpenseDto> fixedExpenseDtos;
+      late final List<IncomeDto> incomeDtos;
+      late final ExchangeRatesDto? ratesDto;
+      late final List<GroupSettlementDto?> groupSettlementsList;
 
-      final needRebaseRates =
-          initialRatesDto == null || profile.baseCurrency != initialBaseCurrency;
+      if (bootstrap != null) {
+        _appliedFixedExpenseMonths.add(currentMonthKey);
+        profile = bootstrap.profile;
+        categories = bootstrap.categories;
+        methods = bootstrap.paymentMethods;
+        groupDtos = bootstrap.groups;
+        allExpenses = [
+          ...bootstrap.dailyExpenses.map(ExpenseItem.fromDto),
+          ...bootstrap.groupExpenses.map(ExpenseItem.fromDto),
+        ];
+        monthRevenue = bootstrap.monthlyRevenue;
+        fixedExpenseDtos = bootstrap.fixedExpenses;
+        incomeDtos = bootstrap.incomes;
+        ratesDto = bootstrap.exchangeRates;
+        groupSettlementsList = groupDtos
+            .map((g) => bootstrap.groupSettlements[g.id])
+            .toList();
+      } else {
+        // Backward-compatible fallback for older backends without /bootstrap.
+        final initialBaseCurrency = state.baseCurrency;
 
-      // Fetch group expenses (only for groups with spending), shared settlements,
-      // and rebased FX rates (if needed) all in a single parallel batch.
-      final (groupExpensesList, groupSettlementsList, rebasedRatesDto) = await (
-        Future.wait(
-          groupDtos.map((g) async {
-            if (g.totalSpent <= 0) return const <ExpenseDto>[];
-            return _fetchAllExpenses(groupId: g.id);
-          }),
-        ),
-        Future.wait(
-          groupDtos.map((g) async {
-            if (g.mode != 'SHARED') return null;
-            try {
-              return await _api.getGroupSettlements(g.id);
-            } catch (_) {
-              return null;
-            }
-          }),
-        ),
-        needRebaseRates
-            ? _api
-                .getExchangeRates(base: profile.baseCurrency)
-                .then<ExchangeRatesDto?>((v) => v)
-                .catchError((_) => null)
-            : Future<ExchangeRatesDto?>.value(initialRatesDto),
-      ).wait;
+        if (!_appliedFixedExpenseMonths.contains(currentMonthKey)) {
+          try {
+            await _api.applyFixedExpenses(yearMonth: currentMonthKey);
+            _appliedFixedExpenseMonths.add(currentMonthKey);
+          } catch (_) {}
+        }
 
-      final ratesDto = rebasedRatesDto ?? initialRatesDto;
+        final (
+          fetchedProfile,
+          fetchedCategories,
+          fetchedMethods,
+          fetchedGroupDtos,
+          dailyExpenses,
+          fetchedMonthRevenue,
+          fetchedFixedExpenses,
+          fetchedIncomes,
+          initialRatesDto,
+        ) = await (
+          _api.getMe(),
+          _api.listCategories(),
+          _api.listPaymentMethods(),
+          _api.listGroups(),
+          _fetchAllExpenses(usageMode: 'DAILY'),
+          _api.getMonthlyRevenue(selectedMonthKey),
+          _api
+              .listFixedExpenses()
+              .then<List<FixedExpenseDto>>((v) => v)
+              .catchError((_) => const <FixedExpenseDto>[]),
+          _api
+              .listIncomes()
+              .then<List<IncomeDto>>((v) => v)
+              .catchError((_) => const <IncomeDto>[]),
+          _api
+              .getExchangeRates(base: initialBaseCurrency)
+              .then<ExchangeRatesDto?>((v) => v)
+              .catchError((_) => null),
+        ).wait;
+
+        final needRebaseRates = initialRatesDto == null ||
+            fetchedProfile.baseCurrency != initialBaseCurrency;
+
+        final (groupExpensesList, fetchedSettlements, rebasedRatesDto) =
+            await (
+          Future.wait(
+            fetchedGroupDtos.map((g) async {
+              if (g.totalSpent <= 0) return const <ExpenseDto>[];
+              return _fetchAllExpenses(groupId: g.id);
+            }),
+          ),
+          Future.wait(
+            fetchedGroupDtos.map((g) async {
+              if (g.mode != 'SHARED') return null;
+              try {
+                return await _api.getGroupSettlements(g.id);
+              } catch (_) {
+                return null;
+              }
+            }),
+          ),
+          needRebaseRates
+              ? _api
+                  .getExchangeRates(base: fetchedProfile.baseCurrency)
+                  .then<ExchangeRatesDto?>((v) => v)
+                  .catchError((_) => null)
+              : Future<ExchangeRatesDto?>.value(initialRatesDto),
+        ).wait;
+
+        profile = fetchedProfile;
+        categories = fetchedCategories;
+        methods = fetchedMethods;
+        groupDtos = fetchedGroupDtos;
+        allExpenses = [
+          ...dailyExpenses.map(ExpenseItem.fromDto),
+          for (final list in groupExpensesList) ...list.map(ExpenseItem.fromDto),
+        ];
+        monthRevenue = fetchedMonthRevenue;
+        fixedExpenseDtos = fetchedFixedExpenses;
+        incomeDtos = fetchedIncomes;
+        ratesDto = rebasedRatesDto ?? initialRatesDto;
+        groupSettlementsList = fetchedSettlements;
+      }
 
       final mappedGroups = <TravelGroup>[];
       for (var i = 0; i < groupDtos.length; i++) {
@@ -1042,11 +1564,6 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
           ),
         );
       }
-
-      final allExpenses = <ExpenseItem>[
-        ...dailyExpenses.map(ExpenseItem.fromDto),
-        for (final list in groupExpensesList) ...list.map(ExpenseItem.fromDto),
-      ];
 
       final revenues = Map<String, MonthlyRevenueEntry>.from(state.monthlyRevenues);
       if (monthRevenue.isDefault) {
@@ -1074,6 +1591,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
         paymentMethods: methods.map(PaymentMethodItem.fromDto).toList(),
         groups: mappedGroups,
         expenses: allExpenses,
+        incomes: incomeDtos.map(IncomeItem.fromDto).toList(),
         fixedExpenses: fixedExpenseDtos.map(FixedExpenseItem.fromDto).toList(),
         spendingWarningMode:
             spendingWarningModeFromApi(profile.spendingWarningMode),
@@ -1087,6 +1605,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       );
 
       await _persistPreferences();
+      unawaited(_persistSnapshot());
     } on ApiException catch (e) {
       if (e.isUnauthorized) return;
       state = state.copyWith(isSyncing: false, syncError: e.message);
@@ -1614,6 +2133,66 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     await _api.deleteFixedExpense(id);
     state = state.copyWith(
       fixedExpenses: state.fixedExpenses.where((f) => f.id != id).toList(),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Extra / Part-time / Freelance Income CRUD
+  // ---------------------------------------------------------------------------
+
+  Future<void> addIncome({
+    required String title,
+    String source = '',
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime date,
+    String note = '',
+  }) async {
+    final dto = await _api.createIncome(
+      title: title,
+      source: source,
+      amount: amount,
+      currency: currency,
+      exchangeRate: currency == state.baseCurrency ? null : exchangeRate,
+      incomeDate: date,
+      note: note,
+    );
+    state = state.copyWith(
+      incomes: [IncomeItem.fromDto(dto), ...state.incomes],
+    );
+  }
+
+  Future<void> updateIncome({
+    required String id,
+    required String title,
+    String source = '',
+    required double amount,
+    required String currency,
+    double? exchangeRate,
+    required DateTime date,
+    String note = '',
+  }) async {
+    final dto = await _api.updateIncome(
+      id: id,
+      title: title,
+      source: source,
+      amount: amount,
+      currency: currency,
+      exchangeRate: currency == state.baseCurrency ? null : exchangeRate,
+      incomeDate: date,
+      note: note,
+    );
+    final updated = IncomeItem.fromDto(dto);
+    state = state.copyWith(
+      incomes: state.incomes.map((i) => i.id == id ? updated : i).toList(),
+    );
+  }
+
+  Future<void> deleteIncome(String id) async {
+    await _api.deleteIncome(id);
+    state = state.copyWith(
+      incomes: state.incomes.where((i) => i.id != id).toList(),
     );
   }
 

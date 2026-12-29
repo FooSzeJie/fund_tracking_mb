@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/finance_api_service.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_alert.dart';
@@ -26,6 +30,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _obscurePassword = true;
   bool _submitting = false;
   String? _emailConflictError;
+  String? _registrationIdempotencyKey;
+
+  @override
+  void initState() {
+    super.initState();
+    // Wake Cloud Run in the background while the user fills in the form.
+    unawaited(ref.read(financeApiClientProvider).warmUp());
+  }
+
+  static String _generateIdempotencyKey() {
+    final rand = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rand.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40; // RFC 4122 version 4
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant
+    String hex(int start, int end) => bytes
+        .sublist(start, end)
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
+  }
 
   @override
   void dispose() {
@@ -41,6 +65,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       setState(() => _emailConflictError = null);
     }
     if (!_formKey.currentState!.validate() || _submitting) return;
+    final idempotencyKey =
+        _registrationIdempotencyKey ??= _generateIdempotencyKey();
     setState(() => _submitting = true);
     try {
       final parsedRev = double.tryParse(_revenueController.text.trim()) ?? 0;
@@ -50,10 +76,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             password: _passwordController.text,
             baseCurrency: _baseCurrency,
             defaultMonthlyRevenue: parsedRev,
+            idempotencyKey: idempotencyKey,
           );
+      _registrationIdempotencyKey = null;
       if (!mounted) return;
       context.go('/home');
     } on ApiException catch (e) {
+      if (!e.isTransientConnectionFailure) {
+        _registrationIdempotencyKey = null;
+      }
       if (!mounted) return;
       if (e.isConflict) {
         final msg = context.l10n.registerEmailExistsError;
@@ -161,6 +192,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 keyboardType: TextInputType.emailAddress,
                                 textInputAction: TextInputAction.next,
                                 onChanged: (_) {
+                                  _registrationIdempotencyKey = null;
                                   if (_emailConflictError != null) {
                                     setState(() => _emailConflictError = null);
                                   }
@@ -183,6 +215,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 controller: _passwordController,
                                 obscureText: _obscurePassword,
                                 textInputAction: TextInputAction.next,
+                                onChanged: (_) {
+                                  _registrationIdempotencyKey = null;
+                                },
                                 decoration: InputDecoration(
                                   labelText: l10n.fieldPassword,
                                   prefixIcon: const Icon(Icons.lock_outline),

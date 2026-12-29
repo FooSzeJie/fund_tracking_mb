@@ -48,13 +48,17 @@ class QuickAddExpenseSheet extends ConsumerStatefulWidget {
       _QuickAddExpenseSheetState();
 }
 
+enum _QuickAddKind { expense, income }
+
 class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _titleController = TextEditingController();
+  final _sourceController = TextEditingController();
   final _rateController = TextEditingController(text: '1.0000');
   final _noteController = TextEditingController();
 
+  _QuickAddKind _kind = _QuickAddKind.expense;
   late ExpenseScope _scope;
   late String _currency;
   late String _categoryId;
@@ -64,6 +68,8 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
   bool _submitting = false;
 
   bool get _isEditing => widget.existingExpense != null;
+  bool get _canSwitchToIncome => !_isEditing && widget.presetGroupId == null;
+  bool get _isIncomeMode => _canSwitchToIncome && _kind == _QuickAddKind.income;
 
   @override
   void initState() {
@@ -113,6 +119,7 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
   void dispose() {
     _amountController.dispose();
     _titleController.dispose();
+    _sourceController.dispose();
     _rateController.dispose();
     _noteController.dispose();
     super.dispose();
@@ -230,6 +237,40 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
     final l10n = context.l10n;
     final state = ref.read(financeUiProvider);
 
+    if (_isIncomeMode) {
+      setState(() => _submitting = true);
+      try {
+        final amount = double.parse(_amountController.text.trim());
+        final rate = _currency == state.baseCurrency
+            ? 1.0
+            : (double.tryParse(_rateController.text.trim()) ?? 1.0);
+        await ref.read(financeUiProvider.notifier).addIncome(
+              title: _titleController.text.trim(),
+              source: _sourceController.text.trim(),
+              amount: amount,
+              currency: _currency,
+              exchangeRate: rate,
+              date: _date,
+              note: _noteController.text.trim(),
+            );
+        if (mounted) {
+          AppAlert.success(context, l10n.snackIncomeSaved);
+          Navigator.of(context).pop();
+        }
+      } on ApiException catch (e) {
+        if (mounted) {
+          AppAlert.error(context, e.message);
+        }
+      } catch (_) {
+        if (mounted) {
+          AppAlert.error(context, 'Failed to save income.');
+        }
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
+      return;
+    }
+
     if (_scope == ExpenseScope.group && _groupId == null) {
       AppAlert.error(context, l10n.snackSelectGroupFirst);
       return;
@@ -325,7 +366,15 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
     final parsedAmount = double.tryParse(_amountController.text.trim()) ?? 0;
     final parsedRate = double.tryParse(_rateController.text.trim()) ?? 1.0;
     final showFxRow = _currency != state.baseCurrency;
-    final isTravelScope = _scope == ExpenseScope.group;
+    final isTravelScope = !_isIncomeMode && _scope == ExpenseScope.group;
+    final incomePresets = [
+      l10n.incomePresetPartTime,
+      l10n.incomePresetFreelance,
+      l10n.incomePresetBonus,
+      l10n.incomePresetAllowance,
+      l10n.incomePresetInvestment,
+      l10n.incomePresetOther,
+    ];
 
     // Ensure selected IDs remain valid even if a custom item was deleted.
     final effectiveCategoryId =
@@ -366,7 +415,11 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      _isEditing ? l10n.quickAddEditTitle : l10n.quickAddTitle,
+                      _isEditing
+                          ? l10n.quickAddEditTitle
+                          : (_isIncomeMode
+                              ? l10n.incomeAddTitle
+                              : l10n.quickAddTitle),
                       style: theme.textTheme.titleLarge,
                     ),
                   ),
@@ -388,37 +441,91 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
               ),
               const SizedBox(height: 12),
 
-              // Strict Daily Spending vs. Travel/Group Scope selector
-              SegmentedButton<ExpenseScope>(
-                segments: [
-                  ButtonSegment(
-                    value: ExpenseScope.daily,
-                    label: Text(l10n.scopeDailyUse),
-                    icon: const Icon(Icons.today_outlined, size: 17),
-                  ),
-                  ButtonSegment(
-                    value: ExpenseScope.group,
-                    label: Text(l10n.scopeTravelGroup),
-                    icon: const Icon(Icons.luggage_outlined, size: 17),
-                  ),
-                ],
-                selected: {_scope},
-                onSelectionChanged: (selection) {
-                  setState(() {
-                    _scope = selection.first;
-                    if (_scope == ExpenseScope.group && _groupId != null) {
-                      final grp = state.groupById(_groupId!);
-                      if (grp != null) {
-                        _currency = grp.currency;
+              // Expense vs. Extra Income toggle (for fresh non-group quick adds)
+              if (_canSwitchToIncome) ...[
+                SegmentedButton<_QuickAddKind>(
+                  key: const ValueKey('quick_add_kind_toggle'),
+                  segments: [
+                    ButtonSegment(
+                      value: _QuickAddKind.expense,
+                      label: Text(l10n.quickAddTypeExpense),
+                      icon: const Icon(Icons.arrow_upward_rounded, size: 17),
+                    ),
+                    ButtonSegment(
+                      value: _QuickAddKind.income,
+                      label: Text(l10n.quickAddTypeIncome),
+                      icon: const Icon(Icons.trending_up_rounded, size: 17),
+                    ),
+                  ],
+                  selected: {_kind},
+                  onSelectionChanged: (selection) {
+                    setState(() {
+                      _kind = selection.first;
+                      if (_kind == _QuickAddKind.income) {
+                        _currency = state.baseCurrency;
                         _syncRateField(state.baseCurrency);
                       }
-                    } else if (_scope == ExpenseScope.daily) {
-                      _currency = state.baseCurrency;
-                      _syncRateField(state.baseCurrency);
-                    }
-                  });
-                },
-              ),
+                    });
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+
+              // Quick source presets when recording Extra Income
+              if (_isIncomeMode) ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final preset in incomePresets)
+                      ChoiceChip(
+                        showCheckmark: false,
+                        label: Text(preset),
+                        selected: _sourceController.text.trim() == preset,
+                        onSelected: (_) {
+                          setState(() {
+                            _sourceController.text = preset;
+                            if (_titleController.text.trim().isEmpty) {
+                              _titleController.text = preset;
+                            }
+                          });
+                        },
+                      ),
+                  ],
+                ),
+              ] else ...[
+                // Strict Daily Spending vs. Travel/Group Scope selector
+                SegmentedButton<ExpenseScope>(
+                  segments: [
+                    ButtonSegment(
+                      value: ExpenseScope.daily,
+                      label: Text(l10n.scopeDailyUse),
+                      icon: const Icon(Icons.today_outlined, size: 17),
+                    ),
+                    ButtonSegment(
+                      value: ExpenseScope.group,
+                      label: Text(l10n.scopeTravelGroup),
+                      icon: const Icon(Icons.luggage_outlined, size: 17),
+                    ),
+                  ],
+                  selected: {_scope},
+                  onSelectionChanged: (selection) {
+                    setState(() {
+                      _scope = selection.first;
+                      if (_scope == ExpenseScope.group && _groupId != null) {
+                        final grp = state.groupById(_groupId!);
+                        if (grp != null) {
+                          _currency = grp.currency;
+                          _syncRateField(state.baseCurrency);
+                        }
+                      } else if (_scope == ExpenseScope.daily) {
+                        _currency = state.baseCurrency;
+                        _syncRateField(state.baseCurrency);
+                      }
+                    });
+                  },
+                ),
+              ],
 
               // Travel Group picker when in Travel/Group scope
               if (isTravelScope) ...[
@@ -605,7 +712,7 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
               ],
               const SizedBox(height: 12),
 
-              // Dedicated Expense Name / Title input
+              // Dedicated Expense / Income Name input
               TextFormField(
                 key: const ValueKey('quick_add_title_field'),
                 controller: _titleController,
@@ -613,52 +720,77 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                 textInputAction: TextInputAction.next,
                 maxLength: 120,
                 decoration: InputDecoration(
-                  labelText: l10n.fieldExpenseTitleLabel,
-                  hintText: l10n.fieldExpenseTitleHint,
+                  labelText: _isIncomeMode
+                      ? l10n.incomeTitleLabel
+                      : l10n.fieldExpenseTitleLabel,
+                  hintText: _isIncomeMode
+                      ? l10n.incomeTitleHint
+                      : l10n.fieldExpenseTitleHint,
                   prefixIcon: const Icon(Icons.edit_outlined),
                   counterText: '',
                 ),
+                validator: _isIncomeMode
+                    ? (value) => (value ?? '').trim().isEmpty
+                        ? l10n.incomeTitleLabel
+                        : null
+                    : null,
               ),
               const SizedBox(height: 12),
 
-              // Compact Searchable Spending Category Option Field
-              Builder(
-                builder: (context) {
-                  final selectedCat = state.categoryById(effectiveCategoryId);
-                  return SearchableOptionField(
-                    key: const ValueKey('quick_add_category_field'),
-                    label: l10n.commonCategory,
-                    valueLabel: localizedCategoryName(selectedCat, l10n),
-                    icon: selectedCat?.icon ?? Icons.category_outlined,
-                    iconColor: selectedCat != null
-                        ? categoryIconInk(selectedCat.color, theme.brightness)
-                        : palette.inkMuted,
-                    iconBackground:
-                        (selectedCat?.color ?? palette.inkMuted)
-                            .withValues(alpha: 0.14),
-                    onTap: () => _pickCategory(state, effectiveCategoryId),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
+              if (_isIncomeMode) ...[
+                TextFormField(
+                  key: const ValueKey('quick_add_source_field'),
+                  controller: _sourceController,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.next,
+                  maxLength: 60,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: l10n.incomeSourceLabel,
+                    prefixIcon: const Icon(Icons.work_outline_rounded),
+                    counterText: '',
+                  ),
+                ),
+              ] else ...[
+                // Compact Searchable Spending Category Option Field
+                Builder(
+                  builder: (context) {
+                    final selectedCat = state.categoryById(effectiveCategoryId);
+                    return SearchableOptionField(
+                      key: const ValueKey('quick_add_category_field'),
+                      label: l10n.commonCategory,
+                      valueLabel: localizedCategoryName(selectedCat, l10n),
+                      icon: selectedCat?.icon ?? Icons.category_outlined,
+                      iconColor: selectedCat != null
+                          ? categoryIconInk(selectedCat.color, theme.brightness)
+                          : palette.inkMuted,
+                      iconBackground:
+                          (selectedCat?.color ?? palette.inkMuted)
+                              .withValues(alpha: 0.14),
+                      onTap: () => _pickCategory(state, effectiveCategoryId),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
 
-              // Compact Searchable Payment Method Option Field (selection-only tag)
-              Builder(
-                builder: (context) {
-                  final selectedPm =
-                      state.paymentMethodById(effectivePaymentMethodId);
-                  return SearchableOptionField(
-                    key: const ValueKey('quick_add_payment_field'),
-                    label: l10n.commonPaymentMethod,
-                    valueLabel: localizedPaymentMethodName(selectedPm, l10n),
-                    icon: selectedPm?.icon ?? Icons.credit_card_outlined,
-                    iconColor: theme.colorScheme.onPrimaryContainer,
-                    iconBackground: theme.colorScheme.primaryContainer,
-                    onTap: () =>
-                        _pickPaymentMethod(state, effectivePaymentMethodId),
-                  );
-                },
-              ),
+                // Compact Searchable Payment Method Option Field (selection-only tag)
+                Builder(
+                  builder: (context) {
+                    final selectedPm =
+                        state.paymentMethodById(effectivePaymentMethodId);
+                    return SearchableOptionField(
+                      key: const ValueKey('quick_add_payment_field'),
+                      label: l10n.commonPaymentMethod,
+                      valueLabel: localizedPaymentMethodName(selectedPm, l10n),
+                      icon: selectedPm?.icon ?? Icons.credit_card_outlined,
+                      iconColor: theme.colorScheme.onPrimaryContainer,
+                      iconBackground: theme.colorScheme.primaryContainer,
+                      onTap: () =>
+                          _pickPaymentMethod(state, effectivePaymentMethodId),
+                    );
+                  },
+                ),
+              ],
               const SizedBox(height: 14),
 
               // Date & Note
@@ -696,9 +828,11 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                         ),
                       )
                     : Text(
-                        _isEditing
-                            ? l10n.btnUpdateExpense
-                            : l10n.btnSaveExpense,
+                        _isIncomeMode
+                            ? l10n.btnSaveIncome
+                            : (_isEditing
+                                ? l10n.btnUpdateExpense
+                                : l10n.btnSaveExpense),
                       ),
               ),
             ],
