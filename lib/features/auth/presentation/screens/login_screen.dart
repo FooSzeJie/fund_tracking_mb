@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/finance_api_service.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_alert.dart';
@@ -30,6 +33,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(ref.read(financeApiClientProvider).warmUp());
     final trimmed = widget.initialEmail.trim();
     if (trimmed.isNotEmpty) {
       _emailController.text = trimmed;
