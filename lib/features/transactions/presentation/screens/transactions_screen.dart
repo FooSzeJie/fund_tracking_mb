@@ -8,10 +8,11 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/amount_text.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/searchable_option_picker.dart';
+import '../../../incomes/presentation/widgets/income_editor_sheet.dart';
 import '../widgets/quick_add_transaction_sheet.dart';
 
-/// Daily Activity ledger tab: searches and filters strictly DAILY spending by
-/// category and selection-only payment method, grouped cleanly by day.
+/// Daily Activity ledger tab: searches and filters strictly DAILY spending and
+/// extra incomes (part-time/freelance) grouped cleanly by day.
 class TransactionsScreen extends ConsumerStatefulWidget {
   const TransactionsScreen({super.key});
 
@@ -21,11 +22,27 @@ class TransactionsScreen extends ConsumerStatefulWidget {
 
 enum _ActivityPeriodMode { day, week, month, customRange }
 
+enum _ActivityTypeFilter { both, expensesOnly, incomesOnly }
+
+class _ActivityEntry {
+  const _ActivityEntry.expense(this.expense) : income = null;
+  const _ActivityEntry.income(this.income) : expense = null;
+
+  final ExpenseItem? expense;
+  final IncomeItem? income;
+
+  bool get isIncome => income != null;
+  DateTime get date => income != null ? income!.date : expense!.date;
+  String get sortKey =>
+      income != null ? 'inc_${income!.id}' : 'exp_${expense!.id}';
+}
+
 class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   static const int _pageSize = 25;
 
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
+  _ActivityTypeFilter _typeFilter = _ActivityTypeFilter.both;
   Set<String> _selectedCategoryIds = {};
   Set<String> _selectedPaymentMethodIds = {};
   _ActivityPeriodMode _periodMode = _ActivityPeriodMode.day;
@@ -69,6 +86,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final today = DateTime(now.year, now.month, now.day);
     _searchController.clear();
     setState(() {
+      _typeFilter = _ActivityTypeFilter.both;
       _selectedCategoryIds = {};
       _selectedPaymentMethodIds = {};
       _periodMode = _ActivityPeriodMode.day;
@@ -256,44 +274,78 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         _anchorDate.year != now.year ||
         _anchorDate.month != now.month ||
         _anchorDate.day != now.day;
-    final hasActiveFilters = _selectedCategoryIds.isNotEmpty ||
+    final hasActiveFilters = _typeFilter != _ActivityTypeFilter.both ||
+        _selectedCategoryIds.isNotEmpty ||
         _selectedPaymentMethodIds.isNotEmpty ||
         isNonDefaultPeriod ||
         query.isNotEmpty;
 
-    final filtered = state.allDailyExpenses.where((e) {
-      final d = DateTime(e.date.year, e.date.month, e.date.day);
-      if (d.isBefore(dateBounds.$1) || d.isAfter(dateBounds.$2)) {
-        return false;
-      }
-      if (_selectedCategoryIds.isNotEmpty &&
-          !_selectedCategoryIds.contains(e.categoryId)) {
-        return false;
-      }
-      if (_selectedPaymentMethodIds.isNotEmpty &&
-          !_selectedPaymentMethodIds.contains(e.paymentMethodId)) {
-        return false;
-      }
-      if (query.isEmpty) return true;
+    final filteredExpenses = _typeFilter == _ActivityTypeFilter.incomesOnly
+        ? const <ExpenseItem>[]
+        : state.allDailyExpenses.where((e) {
+            final d = DateTime(e.date.year, e.date.month, e.date.day);
+            if (d.isBefore(dateBounds.$1) || d.isAfter(dateBounds.$2)) {
+              return false;
+            }
+            if (_selectedCategoryIds.isNotEmpty &&
+                !_selectedCategoryIds.contains(e.categoryId)) {
+              return false;
+            }
+            if (_selectedPaymentMethodIds.isNotEmpty &&
+                !_selectedPaymentMethodIds.contains(e.paymentMethodId)) {
+              return false;
+            }
+            if (query.isEmpty) return true;
 
-      final cat = state.categoryById(e.categoryId);
-      final pm = state.paymentMethodById(e.paymentMethodId);
-      return e.title.toLowerCase().contains(query) ||
-          e.note.toLowerCase().contains(query) ||
-          localizedExpenseTitle(e, l10n).toLowerCase().contains(query) ||
-          (cat?.name ?? '').toLowerCase().contains(query) ||
-          localizedCategoryName(cat, l10n).toLowerCase().contains(query) ||
-          (pm?.name ?? '').toLowerCase().contains(query) ||
-          localizedPaymentMethodName(pm, l10n).toLowerCase().contains(query) ||
-          e.currency.toLowerCase().contains(query);
-    }).toList();
+            final cat = state.categoryById(e.categoryId);
+            final pm = state.paymentMethodById(e.paymentMethodId);
+            return e.title.toLowerCase().contains(query) ||
+                e.note.toLowerCase().contains(query) ||
+                localizedExpenseTitle(e, l10n).toLowerCase().contains(query) ||
+                (cat?.name ?? '').toLowerCase().contains(query) ||
+                localizedCategoryName(cat, l10n)
+                    .toLowerCase()
+                    .contains(query) ||
+                (pm?.name ?? '').toLowerCase().contains(query) ||
+                localizedPaymentMethodName(pm, l10n)
+                    .toLowerCase()
+                    .contains(query) ||
+                e.currency.toLowerCase().contains(query);
+          }).toList();
 
-    _latestTotalCount = filtered.length;
-    final visibleItems = filtered.take(_visibleCount).toList();
-    final hasMore = visibleItems.length < filtered.length;
-    final remainingCount = filtered.length - visibleItems.length;
+    final includeIncomes = _typeFilter != _ActivityTypeFilter.expensesOnly &&
+        _selectedCategoryIds.isEmpty &&
+        _selectedPaymentMethodIds.isEmpty;
+    final filteredIncomes = !includeIncomes
+        ? const <IncomeItem>[]
+        : state.allIncomes.where((inc) {
+            final d = DateTime(inc.date.year, inc.date.month, inc.date.day);
+            if (d.isBefore(dateBounds.$1) || d.isAfter(dateBounds.$2)) {
+              return false;
+            }
+            if (query.isEmpty) return true;
+            return inc.title.toLowerCase().contains(query) ||
+                inc.source.toLowerCase().contains(query) ||
+                inc.note.toLowerCase().contains(query) ||
+                inc.currency.toLowerCase().contains(query) ||
+                l10n.incomeBadgeLabel.toLowerCase().contains(query);
+          }).toList();
 
-    final grouped = <DateTime, List<ExpenseItem>>{};
+    final filteredEntries = <_ActivityEntry>[
+      for (final e in filteredExpenses) _ActivityEntry.expense(e),
+      for (final i in filteredIncomes) _ActivityEntry.income(i),
+    ]..sort((a, b) {
+        final cmp = b.date.compareTo(a.date);
+        if (cmp != 0) return cmp;
+        return b.sortKey.compareTo(a.sortKey);
+      });
+
+    _latestTotalCount = filteredEntries.length;
+    final visibleItems = filteredEntries.take(_visibleCount).toList();
+    final hasMore = visibleItems.length < filteredEntries.length;
+    final remainingCount = filteredEntries.length - visibleItems.length;
+
+    final grouped = <DateTime, List<_ActivityEntry>>{};
     for (final item in visibleItems) {
       final key = DateTime(item.date.year, item.date.month, item.date.day);
       grouped.putIfAbsent(key, () => []).add(item);
@@ -320,23 +372,52 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 _selectedPaymentMethodIds.length,
               );
 
-    final filteredTotal = filtered.fold(0.0, (sum, e) => sum + e.baseAmount);
+    final filteredExpenseTotal =
+        filteredExpenses.fold(0.0, (sum, e) => sum + e.baseAmount);
+    final filteredIncomeTotal =
+        filteredIncomes.fold(0.0, (sum, i) => sum + i.baseAmount);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.txTitle),
         actions: [
-          if (filtered.isNotEmpty)
+          if (filteredEntries.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 16),
               child: Center(
-                child: AmountText(
-                  amount: filteredTotal,
-                  currency: state.baseCurrency,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: palette.inkMuted,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (filteredIncomeTotal > 0)
+                      AmountText(
+                        amount: filteredIncomeTotal,
+                        currency: state.baseCurrency,
+                        tone: AmountTone.savings,
+                        showSign: true,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    if (filteredIncomeTotal > 0 && filteredExpenseTotal > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          '·',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: palette.inkMuted,
+                          ),
+                        ),
+                      ),
+                    if (filteredExpenseTotal > 0 || filteredIncomeTotal == 0)
+                      AmountText(
+                        amount: filteredExpenseTotal,
+                        currency: state.baseCurrency,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: palette.inkMuted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -482,42 +563,94 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ),
               ),
 
-              // Secondary Filter Row: Multi-select Category & Payment Method searchable pickers
+              // Secondary Filter Row: Category & Payment + Income / Expenses toggles
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
                 child: Row(
                   children: [
+                    if (_typeFilter != _ActivityTypeFilter.incomesOnly) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FilterChip(
+                          key: const ValueKey('activity_category_filter_chip'),
+                          avatar: singleSelectedCat != null
+                              ? Icon(
+                                  singleSelectedCat.icon,
+                                  size: 16,
+                                  color: categoryIconInk(
+                                    singleSelectedCat.color,
+                                    theme.brightness,
+                                  ),
+                                )
+                              : const Icon(Icons.category_outlined, size: 16),
+                          label: Text(categoryChipLabel),
+                          selected: _selectedCategoryIds.isNotEmpty,
+                          onSelected: (_) => _pickCategoryFilter(state),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: FilterChip(
+                          key: const ValueKey('activity_payment_filter_chip'),
+                          avatar: Icon(
+                            singleSelectedPm?.icon ??
+                                Icons.credit_card_outlined,
+                            size: 16,
+                          ),
+                          label: Text(paymentChipLabel),
+                          selected: _selectedPaymentMethodIds.isNotEmpty,
+                          onSelected: (_) => _pickPaymentMethodFilter(state),
+                        ),
+                      ),
+                    ],
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: FilterChip(
-                        key: const ValueKey('activity_category_filter_chip'),
-                        avatar: singleSelectedCat != null
-                            ? Icon(
-                                singleSelectedCat.icon,
-                                size: 16,
-                                color: categoryIconInk(
-                                  singleSelectedCat.color,
-                                  theme.brightness,
-                                ),
-                              )
-                            : const Icon(Icons.category_outlined, size: 16),
-                        label: Text(categoryChipLabel),
-                        selected: _selectedCategoryIds.isNotEmpty,
-                        onSelected: (_) => _pickCategoryFilter(state),
+                        key: const ValueKey('activity_type_incomes_chip'),
+                        avatar: Icon(
+                          Icons.trending_up_rounded,
+                          size: 16,
+                          color: _typeFilter == _ActivityTypeFilter.incomesOnly
+                              ? palette.savings
+                              : null,
+                        ),
+                        label: Text(l10n.txFilterTypeIncomes),
+                        selected:
+                            _typeFilter == _ActivityTypeFilter.incomesOnly,
+                        onSelected: (selected) {
+                          setState(() {
+                            _typeFilter = selected
+                                ? _ActivityTypeFilter.incomesOnly
+                                : _ActivityTypeFilter.both;
+                            if (selected) {
+                              _selectedCategoryIds = {};
+                              _selectedPaymentMethodIds = {};
+                            }
+                            _visibleCount = _pageSize;
+                          });
+                        },
                       ),
                     ),
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: FilterChip(
-                        key: const ValueKey('activity_payment_filter_chip'),
-                        avatar: Icon(
-                          singleSelectedPm?.icon ?? Icons.credit_card_outlined,
+                        key: const ValueKey('activity_type_expenses_chip'),
+                        avatar: const Icon(
+                          Icons.arrow_upward_rounded,
                           size: 16,
                         ),
-                        label: Text(paymentChipLabel),
-                        selected: _selectedPaymentMethodIds.isNotEmpty,
-                        onSelected: (_) => _pickPaymentMethodFilter(state),
+                        label: Text(l10n.txFilterTypeExpenses),
+                        selected:
+                            _typeFilter == _ActivityTypeFilter.expensesOnly,
+                        onSelected: (selected) {
+                          setState(() {
+                            _typeFilter = selected
+                                ? _ActivityTypeFilter.expensesOnly
+                                : _ActivityTypeFilter.both;
+                            _visibleCount = _pageSize;
+                          });
+                        },
                       ),
                     ),
                     if (hasActiveFilters)
@@ -560,17 +693,20 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 104),
                           itemCount: sortedDays.length +
-                              (filtered.length > _pageSize ? 1 : 0),
+                              (filteredEntries.length > _pageSize ? 1 : 0),
                           itemBuilder: (context, index) {
                             if (index == sortedDays.length) {
                               return Padding(
-                                padding: const EdgeInsets.only(top: 4, bottom: 12),
+                                padding: const EdgeInsets.only(
+                                  top: 4,
+                                  bottom: 12,
+                                ),
                                 child: Column(
                                   children: [
                                     Text(
                                       l10n.listShowingCount(
                                         visibleItems.length,
-                                        filtered.length,
+                                        filteredEntries.length,
                                       ),
                                       style: theme.textTheme.bodySmall?.copyWith(
                                         color: palette.inkMuted,
@@ -603,9 +739,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
                             final day = sortedDays[index];
                             final items = grouped[day]!;
-                            final daySum = items.fold(
+                            final dayExpenseSum = items.fold(
                               0.0,
-                              (sum, e) => sum + e.baseAmount,
+                              (sum, entry) =>
+                                  sum + (entry.expense?.baseAmount ?? 0.0),
+                            );
+                            final dayIncomeSum = items.fold(
+                              0.0,
+                              (sum, entry) =>
+                                  sum + (entry.income?.baseAmount ?? 0.0),
                             );
 
                             return Padding(
@@ -634,15 +776,31 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                             ),
                                           ),
                                         ),
-                                        AmountText(
-                                          amount: -daySum,
-                                          currency: state.baseCurrency,
-                                          style: theme.textTheme.labelMedium
-                                              ?.copyWith(
-                                            color: palette.inkMuted,
-                                            fontWeight: FontWeight.w700,
+                                        if (dayIncomeSum > 0)
+                                          AmountText(
+                                            amount: dayIncomeSum,
+                                            currency: state.baseCurrency,
+                                            tone: AmountTone.savings,
+                                            showSign: true,
+                                            style: theme.textTheme.labelMedium
+                                                ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
-                                        ),
+                                        if (dayIncomeSum > 0 &&
+                                            dayExpenseSum > 0)
+                                          const SizedBox(width: 10),
+                                        if (dayExpenseSum > 0 ||
+                                            dayIncomeSum == 0)
+                                          AmountText(
+                                            amount: -dayExpenseSum,
+                                            currency: state.baseCurrency,
+                                            style: theme.textTheme.labelMedium
+                                                ?.copyWith(
+                                              color: palette.inkMuted,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -652,13 +810,25 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                         for (var i = 0;
                                             i < items.length;
                                             i++) ...[
-                                          _ActivityExpenseTile(
-                                            expense: items[i],
-                                            state: state,
-                                            onTap: () => context.push(
-                                              '/transactions/${items[i].id}',
+                                          if (items[i].isIncome)
+                                            _ActivityIncomeTile(
+                                              income: items[i].income!,
+                                              state: state,
+                                              onTap: () =>
+                                                  showIncomeEditorSheet(
+                                                context,
+                                                existingIncome:
+                                                    items[i].income!,
+                                              ),
+                                            )
+                                          else
+                                            _ActivityExpenseTile(
+                                              expense: items[i].expense!,
+                                              state: state,
+                                              onTap: () => context.push(
+                                                '/transactions/${items[i].expense!.id}',
+                                              ),
                                             ),
-                                          ),
                                           if (i < items.length - 1)
                                             const Divider(indent: 62),
                                         ],
@@ -788,6 +958,137 @@ class _ActivityExpenseTile extends StatelessWidget {
                 if (expense.currency != state.baseCurrency)
                   Text(
                     '≈ ${CurrencyFormatter.format(expense.baseAmount, state.baseCurrency)}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: palette.inkMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActivityIncomeTile extends StatelessWidget {
+  const _ActivityIncomeTile({
+    required this.income,
+    required this.state,
+    required this.onTap,
+  });
+
+  final IncomeItem income;
+  final FinanceUiState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = context.palette;
+    final l10n = context.l10n;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: palette.savingsSoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                Icons.trending_up_rounded,
+                size: 19,
+                color: palette.savings,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    income.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.savingsSoft,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          l10n.incomeBadgeLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 10.5,
+                            color: palette.savings,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (income.source.trim().isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.ledgerWell,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            income.source.trim(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 10.5,
+                              color: palette.inkMuted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                AmountText(
+                  amount: income.amount,
+                  currency: income.currency,
+                  tone: AmountTone.savings,
+                  showSign: true,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (income.currency != state.baseCurrency)
+                  Text(
+                    '≈ ${CurrencyFormatter.format(income.baseAmount, state.baseCurrency)}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: palette.inkMuted,
                       fontFeatures: const [FontFeature.tabularFigures()],

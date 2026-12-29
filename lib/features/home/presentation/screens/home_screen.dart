@@ -13,6 +13,7 @@ import '../../../../core/widgets/amount_text.dart';
 import '../../../../core/widgets/app_alert.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../incomes/presentation/widgets/income_editor_sheet.dart';
 import '../../../transactions/presentation/widgets/quick_add_transaction_sheet.dart';
 
 /// Monthly Daily Spending Review (Indigo Pocket Book home surface).
@@ -35,7 +36,7 @@ class HomeScreen extends ConsumerWidget {
         monthKey: state.selectedMonthKey,
         monthDate: state.selectedMonth,
         baseCurrency: state.baseCurrency,
-        currentRevenue: state.monthlyRevenue,
+        currentRevenue: state.baseMonthlyRevenue,
         defaultRevenue: state.defaultMonthlyRevenue,
         isDefault: state.isDefaultRevenueForSelectedMonth,
         initialNote: state.selectedMonthRevenueOverride?.note ?? '',
@@ -691,6 +692,41 @@ class _IndigoMonthlyHeader extends StatelessWidget {
                                       ),
                                     ],
                                   ),
+                                  if (state.monthlyExtraIncome > 0) ...[
+                                    const SizedBox(height: 4),
+                                    Container(
+                                      key: const ValueKey(
+                                        'home_extra_income_tag',
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 1.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: palette.headerSavingsPillBg,
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(
+                                        l10n.homeExtraIncomeTag(
+                                          CurrencyFormatter.format(
+                                            state.monthlyExtraIncome,
+                                            state.baseCurrency,
+                                          ),
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          fontSize: 10.5,
+                                          color: palette.headerSavingsPillText,
+                                          fontWeight: FontWeight.w700,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -760,12 +796,15 @@ class _IndigoMonthlyHeader extends StatelessWidget {
                         );
                       }
 
-                      return Row(
-                        children: [
-                          Expanded(child: revenueWell),
-                          const SizedBox(width: 10),
-                          Expanded(child: spendingWell),
-                        ],
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: revenueWell),
+                            const SizedBox(width: 10),
+                            Expanded(child: spendingWell),
+                          ],
+                        ),
                       );
                     },
                   ),
@@ -1340,16 +1379,36 @@ class _EditMonthlyRevenueSheetState
     }
   }
 
+  DateTime _defaultIncomeDateForMonth() {
+    final now = DateTime.now();
+    if (widget.monthDate.year == now.year &&
+        widget.monthDate.month == now.month) {
+      return DateTime(now.year, now.month, now.day);
+    }
+    return DateTime(widget.monthDate.year, widget.monthDate.month, 1);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final liveState = ref.watch(financeUiProvider);
     final theme = Theme.of(context);
     final palette = context.palette;
     final l10n = context.l10n;
+    final localeTag = context.localeTag;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final monthLabel = CurrencyFormatter.formatMonth(
       widget.monthDate,
-      locale: context.localeTag,
+      locale: localeTag,
     );
+
+    final monthIncomes = liveState.incomes
+        .where((i) => FinanceUiState.yearMonthKey(i.date) == widget.monthKey)
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final extraTotal = monthIncomes.fold(0.0, (s, i) => s + i.baseAmount);
+    final parsedBase =
+        double.tryParse(_amountController.text.trim()) ?? widget.currentRevenue;
+    final combinedTotal = (parsedBase < 0 ? 0.0 : parsedBase) + extraTotal;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 22),
@@ -1386,10 +1445,58 @@ class _EditMonthlyRevenueSheetState
                   ),
                 ],
               ),
+              if (extraTotal > 0) ...[
+                const SizedBox(height: 10),
+                Container(
+                  key: const ValueKey('revenue_total_summary_banner'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.savingsSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 17,
+                        color: palette.savings,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.revenueTotalSummary(
+                            CurrencyFormatter.format(
+                              combinedTotal,
+                              widget.baseCurrency,
+                            ),
+                          ),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: palette.savings,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
+              Text(
+                l10n.revenueBaseSectionTitle,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: palette.inkMuted,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
               TextFormField(
+                key: const ValueKey('revenue_base_amount_field'),
                 controller: _amountController,
-                autofocus: true,
+                onChanged: (_) => setState(() {}),
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 style: theme.textTheme.titleLarge?.copyWith(
@@ -1415,7 +1522,7 @@ class _EditMonthlyRevenueSheetState
                   hintText: l10n.revenueNoteHint,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               FilledButton(
                 onPressed: _submitting ? null : _save,
                 child: _submitting
@@ -1440,6 +1547,155 @@ class _EditMonthlyRevenueSheetState
                   ),
                 ),
               ],
+              const SizedBox(height: 18),
+              const Divider(),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.revenueExtraIncomesSection(monthIncomes.length),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('revenue_sheet_add_income_btn'),
+                    onPressed: () => showIncomeEditorSheet(
+                      context,
+                      initialDate: _defaultIncomeDateForMonth(),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(l10n.incomeAddTitle),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (monthIncomes.isEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.ledgerWell,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    l10n.revenueExtraIncomesEmpty,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: palette.inkMuted,
+                    ),
+                  ),
+                )
+              else
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < monthIncomes.length; i++) ...[
+                        InkWell(
+                          onTap: () => showIncomeEditorSheet(
+                            context,
+                            existingIncome: monthIncomes[i],
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: palette.savingsSoft,
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: Icon(
+                                    Icons.trending_up_rounded,
+                                    size: 18,
+                                    color: palette.savings,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        monthIncomes[i].title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        [
+                                          if (monthIncomes[i]
+                                              .source
+                                              .trim()
+                                              .isNotEmpty)
+                                            monthIncomes[i].source.trim(),
+                                          CurrencyFormatter.formatShortDate(
+                                            monthIncomes[i].date,
+                                            locale: localeTag,
+                                          ),
+                                        ].join(' · '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                          color: palette.inkMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    AmountText(
+                                      amount: monthIncomes[i].amount,
+                                      currency: monthIncomes[i].currency,
+                                      tone: AmountTone.savings,
+                                      showSign: true,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    if (monthIncomes[i].currency !=
+                                        widget.baseCurrency)
+                                      Text(
+                                        '≈ ${CurrencyFormatter.format(monthIncomes[i].baseAmount, widget.baseCurrency)}',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: palette.inkMuted,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (i < monthIncomes.length - 1)
+                          const Divider(height: 1, indent: 56),
+                      ],
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
