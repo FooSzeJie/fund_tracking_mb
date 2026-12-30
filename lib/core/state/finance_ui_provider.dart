@@ -12,6 +12,19 @@ import '../utils/icon_color_mapper.dart';
 /// Strictly separates everyday spending (feeds Monthly View) from Travel/Event Groups.
 enum ExpenseScope { daily, group }
 
+/// Controls how a shared-group expense participates in member splits.
+enum ExpenseSplitMode { shared, self }
+
+ExpenseSplitMode expenseSplitModeFromApi(String raw) {
+  return raw.trim().toUpperCase() == 'SELF'
+      ? ExpenseSplitMode.self
+      : ExpenseSplitMode.shared;
+}
+
+String expenseSplitModeToApi(ExpenseSplitMode mode) {
+  return mode == ExpenseSplitMode.self ? 'SELF' : 'SHARED';
+}
+
 enum GroupMode { personal, shared }
 
 enum GroupSortMode { latestUpdated, lastTouched, customOrder }
@@ -229,6 +242,48 @@ class GroupMemberSplit {
   double get netBalance => _netBalanceOverride ?? (paid - share);
 }
 
+class GroupSettlementTransfer {
+  const GroupSettlementTransfer({
+    required this.fromUserId,
+    required this.fromDisplayName,
+    required this.toUserId,
+    required this.toDisplayName,
+    required this.amount,
+  });
+
+  final String fromUserId;
+  final String fromDisplayName;
+  final String toUserId;
+  final String toDisplayName;
+  final double amount;
+}
+
+class ExpenseSplitEntry {
+  const ExpenseSplitEntry({
+    this.id = '',
+    required this.userId,
+    required this.displayName,
+    required this.shareAmount,
+    this.isSettled = false,
+  });
+
+  final String id;
+  final String userId;
+  final String displayName;
+  final double shareAmount;
+  final bool isSettled;
+
+  factory ExpenseSplitEntry.fromDto(ExpenseSplitDto dto) {
+    return ExpenseSplitEntry(
+      id: dto.id,
+      userId: dto.userId,
+      displayName: dto.displayName,
+      shareAmount: dto.shareAmount,
+      isSettled: dto.isSettled,
+    );
+  }
+}
+
 class TravelGroup {
   const TravelGroup({
     required this.id,
@@ -242,6 +297,7 @@ class TravelGroup {
     required this.startDate,
     required this.endDate,
     this.members = const [],
+    this.transfers = const [],
     this.memberCount = 1,
     this.isOwner = true,
     required this.updatedAt,
@@ -261,6 +317,7 @@ class TravelGroup {
   final DateTime startDate;
   final DateTime endDate;
   final List<GroupMemberSplit> members;
+  final List<GroupSettlementTransfer> transfers;
   final int memberCount;
   final bool isOwner;
   final DateTime updatedAt;
@@ -280,6 +337,7 @@ class TravelGroup {
     DateTime? startDate,
     DateTime? endDate,
     List<GroupMemberSplit>? members,
+    List<GroupSettlementTransfer>? transfers,
     int? memberCount,
     bool? isOwner,
     DateTime? updatedAt,
@@ -299,6 +357,7 @@ class TravelGroup {
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       members: members ?? this.members,
+      transfers: transfers ?? this.transfers,
       memberCount: memberCount ?? this.memberCount,
       isOwner: isOwner ?? this.isOwner,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -324,6 +383,10 @@ class ExpenseItem {
     required this.categoryId,
     required this.paymentMethodId,
     this.groupId,
+    this.paidByUserId = '',
+    this.paidByDisplayName = '',
+    this.splitMode = ExpenseSplitMode.shared,
+    this.splits = const [],
     required this.date,
     this.title = '',
     required this.note,
@@ -341,6 +404,10 @@ class ExpenseItem {
   final String categoryId;
   final String paymentMethodId;
   final String? groupId;
+  final String paidByUserId;
+  final String paidByDisplayName;
+  final ExpenseSplitMode splitMode;
+  final List<ExpenseSplitEntry> splits;
   final DateTime date;
   final String title;
   final String note;
@@ -359,6 +426,10 @@ class ExpenseItem {
       categoryId: dto.categoryId,
       paymentMethodId: dto.paymentMethodId,
       groupId: dto.groupId,
+      paidByUserId: dto.paidByUserId,
+      paidByDisplayName: dto.paidByDisplayName,
+      splitMode: expenseSplitModeFromApi(dto.splitMode),
+      splits: dto.splits.map(ExpenseSplitEntry.fromDto).toList(),
       date: dto.expenseDate,
       title: dto.title,
       note: dto.note,
@@ -716,6 +787,28 @@ class FinanceUiState {
     });
   }
 
+  /// Portion of a shared group's spending marked as Share Pay.
+  double sharedSpentForGroup(TravelGroup group) {
+    return expensesForGroup(group.id)
+        .where((e) => e.splitMode != ExpenseSplitMode.self)
+        .fold(0.0, (sum, e) {
+          final inGroupCurrency = e.groupAmount ??
+              (e.amount * rateBetween(e.currency, group.currency));
+          return sum + inGroupCurrency;
+        });
+  }
+
+  /// Portion of a shared group's spending marked as Self Pay.
+  double selfPaySpentForGroup(TravelGroup group) {
+    return expensesForGroup(group.id)
+        .where((e) => e.splitMode == ExpenseSplitMode.self)
+        .fold(0.0, (sum, e) {
+          final inGroupCurrency = e.groupAmount ??
+              (e.amount * rateBetween(e.currency, group.currency));
+          return sum + inGroupCurrency;
+        });
+  }
+
   /// Effective home/comparison currency for a group (custom override if set,
   /// otherwise falls back to the user's profile baseCurrency).
   String effectiveHomeCurrencyForGroup(TravelGroup group) {
@@ -1034,6 +1127,17 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
                     },
                   )
                   .toList(),
+              'transfers': g.transfers
+                  .map(
+                    (t) => {
+                      'fromUserId': t.fromUserId,
+                      'fromDisplayName': t.fromDisplayName,
+                      'toUserId': t.toUserId,
+                      'toDisplayName': t.toDisplayName,
+                      'amount': t.amount,
+                    },
+                  )
+                  .toList(),
             },
           )
           .toList(),
@@ -1050,6 +1154,20 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
               'categoryId': e.categoryId,
               'paymentMethodId': e.paymentMethodId,
               'groupId': e.groupId,
+              'paidByUserId': e.paidByUserId,
+              'paidByDisplayName': e.paidByDisplayName,
+              'splitMode': expenseSplitModeToApi(e.splitMode),
+              'splits': e.splits
+                  .map(
+                    (s) => {
+                      'id': s.id,
+                      'userId': s.userId,
+                      'displayName': s.displayName,
+                      'shareAmount': s.shareAmount,
+                      'isSettled': s.isSettled,
+                    },
+                  )
+                  .toList(),
               'date': e.date.toIso8601String(),
               'title': e.title,
               'note': e.note,
@@ -1168,6 +1286,20 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
             )
             .toList();
 
+        final transfers = (g['transfers'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(
+              (t) => GroupSettlementTransfer(
+                fromUserId: t['fromUserId']?.toString() ?? '',
+                fromDisplayName:
+                    (t['fromDisplayName'] as String? ?? '').trim(),
+                toUserId: t['toUserId']?.toString() ?? '',
+                toDisplayName: (t['toDisplayName'] as String? ?? '').trim(),
+                amount: (t['amount'] as num? ?? 0).toDouble(),
+              ),
+            )
+            .toList();
+
         groups.add(
           TravelGroup(
             id: id,
@@ -1184,6 +1316,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
                 DateTime.tryParse(g['startDate']?.toString() ?? '') ?? now,
             endDate: DateTime.tryParse(g['endDate']?.toString() ?? '') ?? now,
             members: members,
+            transfers: transfers,
             memberCount: (g['memberCount'] as num? ?? 1).toInt(),
             isOwner: g['isOwner'] as bool? ?? true,
             updatedAt: updatedAt,
@@ -1199,6 +1332,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
           .map((e) {
             final parsedDate =
                 DateTime.tryParse(e['date']?.toString() ?? '') ?? now;
+            final rawSplits = e['splits'] as List<dynamic>? ?? const [];
             return ExpenseItem(
               id: e['id'].toString(),
               scope: (e['scope'] as String? ?? 'DAILY').toUpperCase() == 'GROUP'
@@ -1212,6 +1346,24 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
               categoryId: e['categoryId']?.toString() ?? '',
               paymentMethodId: e['paymentMethodId']?.toString() ?? '',
               groupId: e['groupId']?.toString(),
+              paidByUserId: e['paidByUserId']?.toString() ?? '',
+              paidByDisplayName:
+                  (e['paidByDisplayName'] as String? ?? '').trim(),
+              splitMode: expenseSplitModeFromApi(
+                e['splitMode'] as String? ?? 'SHARED',
+              ),
+              splits: rawSplits
+                  .whereType<Map<String, dynamic>>()
+                  .map(
+                    (s) => ExpenseSplitEntry(
+                      id: s['id']?.toString() ?? '',
+                      userId: s['userId']?.toString() ?? '',
+                      displayName: (s['displayName'] as String? ?? '').trim(),
+                      shareAmount: (s['shareAmount'] as num? ?? 0).toDouble(),
+                      isSettled: s['isSettled'] as bool? ?? false,
+                    ),
+                  )
+                  .toList(),
               date: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
               title: (e['title'] as String? ?? '').trim(),
               note: (e['note'] as String?) ?? '',
@@ -1667,6 +1819,25 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
             .toList()
         : (state.groupById(dto.id)?.members ?? const <GroupMemberSplit>[]);
 
+    final transfers = settlement != null
+        ? settlement.transfers
+            .map(
+              (t) => GroupSettlementTransfer(
+                fromUserId: t.fromUserId,
+                fromDisplayName: t.fromUserId == currentUserId
+                    ? '${t.fromDisplayName} (You)'
+                    : t.fromDisplayName,
+                toUserId: t.toUserId,
+                toDisplayName: t.toUserId == currentUserId
+                    ? '${t.toDisplayName} (You)'
+                    : t.toDisplayName,
+                amount: t.amount,
+              ),
+            )
+            .toList()
+        : (state.groupById(dto.id)?.transfers ??
+            const <GroupSettlementTransfer>[]);
+
     return TravelGroup(
       id: dto.id,
       name: dto.name,
@@ -1679,6 +1850,7 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       startDate: dto.startDate ?? dto.createdAt,
       endDate: dto.endDate ?? dto.createdAt.add(const Duration(days: 7)),
       members: members,
+      transfers: transfers,
       memberCount: dto.memberCount,
       isOwner: dto.role == 'OWNER',
       updatedAt: dto.updatedAt,
@@ -1707,15 +1879,35 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
             ),
           )
           .toList();
+      final transfers = settlement.transfers
+          .map(
+            (t) => GroupSettlementTransfer(
+              fromUserId: t.fromUserId,
+              fromDisplayName: t.fromUserId == currentUserId
+                  ? '${t.fromDisplayName} (You)'
+                  : t.fromDisplayName,
+              toUserId: t.toUserId,
+              toDisplayName: t.toUserId == currentUserId
+                  ? '${t.toDisplayName} (You)'
+                  : t.toDisplayName,
+              amount: t.amount,
+            ),
+          )
+          .toList();
       state = state.copyWith(
         groups: state.groups
             .map(
               (g) => g.id == groupId
-                  ? g.copyWith(members: members, memberCount: members.length)
+                  ? g.copyWith(
+                      members: members,
+                      transfers: transfers,
+                      memberCount: members.length,
+                    )
                   : g,
             )
             .toList(),
       );
+      unawaited(_persistSnapshot());
     } catch (_) {
       // Keep existing members if transient error occurs.
     }
@@ -1912,6 +2104,8 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     required DateTime date,
     String title = '',
     required String note,
+    ExpenseSplitMode splitMode = ExpenseSplitMode.shared,
+    List<ExpenseSplitInput>? splits,
   }) async {
     final dto = await _api.createExpense(
       usageMode: scope == ExpenseScope.group ? 'GROUP' : 'DAILY',
@@ -1924,6 +2118,12 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       expenseDate: date,
       title: title,
       note: note,
+      splitMode: scope == ExpenseScope.group
+          ? expenseSplitModeToApi(splitMode)
+          : null,
+      splits: scope == ExpenseScope.group && splitMode == ExpenseSplitMode.shared
+          ? splits
+          : null,
     );
 
     final created = ExpenseItem.fromDto(dto);
@@ -1939,6 +2139,8 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
 
     if (scope == ExpenseScope.group && groupId != null) {
       await _refreshGroupSettlements(groupId);
+    } else {
+      unawaited(_persistSnapshot());
     }
   }
 
@@ -1954,6 +2156,8 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
     required DateTime date,
     String title = '',
     required String note,
+    ExpenseSplitMode splitMode = ExpenseSplitMode.shared,
+    List<ExpenseSplitInput>? splits,
   }) async {
     final previousGroupId = state.expenseById(id)?.groupId;
 
@@ -1969,6 +2173,12 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       expenseDate: date,
       title: title,
       note: note,
+      splitMode: scope == ExpenseScope.group
+          ? expenseSplitModeToApi(splitMode)
+          : null,
+      splits: scope == ExpenseScope.group && splitMode == ExpenseSplitMode.shared
+          ? splits
+          : null,
     );
 
     final updatedItem = ExpenseItem.fromDto(dto);

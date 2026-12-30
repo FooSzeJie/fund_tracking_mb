@@ -2578,6 +2578,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Income'**
   String get incomeBadgeLabel;
+
+  /// No description provided for @splitPayTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Type'**
+  String get splitPayTypeLabel;
+
+  /// No description provided for @splitModeSharePay.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Pay'**
+  String get splitModeSharePay;
+
+  /// No description provided for @splitModeSelfPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Self Pay'**
+  String get splitModeSelfPay;
+
+  /// No description provided for @splitSelfPayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid solely by you. Other members owe 0, while this still counts in group total.'**
+  String get splitSelfPayHint;
+
+  /// No description provided for @splitMethodEqual.
+  ///
+  /// In en, this message translates to:
+  /// **'Split Equally'**
+  String get splitMethodEqual;
+
+  /// No description provided for @splitMethodCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Amounts'**
+  String get splitMethodCustom;
+
+  /// No description provided for @splitSelectMembersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Split Between Members'**
+  String get splitSelectMembersLabel;
+
+  /// No description provided for @splitEqualPerPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} / person · {count} of {total} members'**
+  String splitEqualPerPerson(String amount, int count, int total);
+
+  /// No description provided for @splitCustomHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter each share in {currency} (Total: {total})'**
+  String splitCustomHelper(String currency, String total);
+
+  /// No description provided for @splitCustomSplitEvenly.
+  ///
+  /// In en, this message translates to:
+  /// **'Split evenly'**
+  String get splitCustomSplitEvenly;
+
+  /// No description provided for @splitCustomMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched ({total})'**
+  String splitCustomMatched(String total);
+
+  /// No description provided for @splitCustomRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining to allocate: {amount}'**
+  String splitCustomRemaining(String amount);
+
+  /// No description provided for @splitCustomOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Over total by: {amount}'**
+  String splitCustomOver(String amount);
+
+  /// No description provided for @splitValidationSelectMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least 1 member to share this expense'**
+  String get splitValidationSelectMember;
+
+  /// No description provided for @splitValidationMustMatchTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom shares must equal the group total ({total})'**
+  String splitValidationMustMatchTotal(String total);
+
+  /// No description provided for @groupDetailSharedSpent.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Pay'**
+  String get groupDetailSharedSpent;
+
+  /// No description provided for @groupDetailSelfSpent.
+  ///
+  /// In en, this message translates to:
+  /// **'Self Pay'**
+  String get groupDetailSelfSpent;
+
+  /// No description provided for @groupDetailSuggestedSettlement.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested Settlement'**
+  String get groupDetailSuggestedSettlement;
+
+  /// No description provided for @groupDetailTransferLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} pays {to}'**
+  String groupDetailTransferLine(String from, String to);
+
+  /// No description provided for @groupExpenseShareCountBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Share · {count}'**
+  String groupExpenseShareCountBadge(int count);
+
+  /// No description provided for @groupExpensePaidBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by {name}'**
+  String groupExpensePaidBy(String name);
+
+  /// No description provided for @txDetailPaymentTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Split Type'**
+  String get txDetailPaymentTypeLabel;
+
+  /// No description provided for @txDetailPaidByLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid By'**
+  String get txDetailPaidByLabel;
+
+  /// No description provided for @txDetailSplitBreakdownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Member Split Breakdown'**
+  String get txDetailSplitBreakdownTitle;
+
+  /// No description provided for @txDetailSelfPaySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid 100% by payer · 0 owed by other members'**
+  String get txDetailSelfPaySummary;
 }
 
 class _AppLocalizationsDelegate

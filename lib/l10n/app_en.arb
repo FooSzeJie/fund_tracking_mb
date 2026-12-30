@@ -829,5 +829,105 @@
   "txFilterTypeAll": "All",
   "txFilterTypeExpenses": "Expenses",
   "txFilterTypeIncomes": "Income",
-  "incomeBadgeLabel": "Income"
+  "incomeBadgeLabel": "Income",
+  "splitPayTypeLabel": "Payment Type",
+  "splitModeSharePay": "Share Pay",
+  "splitModeSelfPay": "Self Pay",
+  "splitSelfPayHint": "Paid solely by you. Other members owe 0, while this still counts in group total.",
+  "splitMethodEqual": "Split Equally",
+  "splitMethodCustom": "Custom Amounts",
+  "splitSelectMembersLabel": "Split Between Members",
+  "splitEqualPerPerson": "{amount} / person · {count} of {total} members",
+  "@splitEqualPerPerson": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "splitCustomHelper": "Enter each share in {currency} (Total: {total})",
+  "@splitCustomHelper": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "splitCustomSplitEvenly": "Split evenly",
+  "splitCustomMatched": "Matched ({total})",
+  "@splitCustomMatched": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "splitCustomRemaining": "Remaining to allocate: {amount}",
+  "@splitCustomRemaining": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitCustomOver": "Over total by: {amount}",
+  "@splitCustomOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitValidationSelectMember": "Select at least 1 member to share this expense",
+  "splitValidationMustMatchTotal": "Custom shares must equal the group total ({total})",
+  "@splitValidationMustMatchTotal": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "groupDetailSharedSpent": "Shared Pay",
+  "groupDetailSelfSpent": "Self Pay",
+  "groupDetailSuggestedSettlement": "Suggested Settlement",
+  "groupDetailTransferLine": "{from} pays {to}",
+  "@groupDetailTransferLine": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "groupExpenseShareCountBadge": "Share · {count}",
+  "@groupExpenseShareCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupExpensePaidBy": "Paid by {name}",
+  "@groupExpensePaidBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "txDetailPaymentTypeLabel": "Split Type",
+  "txDetailPaidByLabel": "Paid By",
+  "txDetailSplitBreakdownTitle": "Member Split Breakdown",
+  "txDetailSelfPaySummary": "Paid 100% by payer · 0 owed by other members"
 }
