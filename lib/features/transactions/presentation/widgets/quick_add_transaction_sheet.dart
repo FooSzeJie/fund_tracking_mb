@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/finance_api_service.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -50,6 +51,8 @@ class QuickAddExpenseSheet extends ConsumerStatefulWidget {
 
 enum _QuickAddKind { expense, income }
 
+enum _ShareSplitMethod { equal, custom }
+
 class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
@@ -57,6 +60,7 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
   final _sourceController = TextEditingController();
   final _rateController = TextEditingController(text: '1.0000');
   final _noteController = TextEditingController();
+  final Map<String, TextEditingController> _customSplitControllers = {};
 
   _QuickAddKind _kind = _QuickAddKind.expense;
   late ExpenseScope _scope;
@@ -64,6 +68,9 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
   late String _categoryId;
   late String _paymentMethodId;
   String? _groupId;
+  ExpenseSplitMode _splitMode = ExpenseSplitMode.shared;
+  _ShareSplitMethod _shareSplitMethod = _ShareSplitMethod.equal;
+  Set<String> _selectedSplitMemberIds = {};
   late DateTime _date;
   bool _submitting = false;
 
@@ -91,15 +98,17 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
       _rateController.text = existing.exchangeRate.toStringAsFixed(4);
       _titleController.text = existing.title;
       _noteController.text = localizedExpenseNote(existing);
+      final targetGroup = _groupId != null ? state.groupById(_groupId!) : null;
+      _initSplitStateForGroup(targetGroup, existing: existing);
     } else {
       _scope =
           widget.presetGroupId != null ? ExpenseScope.group : ExpenseScope.daily;
       _groupId = widget.presetGroupId ??
           (state.groups.isNotEmpty ? state.groups.first.id : null);
-      final presetGroup = widget.presetGroupId != null
-          ? state.groupById(widget.presetGroupId!)
-          : null;
-      _currency = presetGroup?.currency ?? state.baseCurrency;
+      final presetGroup = _groupId != null ? state.groupById(_groupId!) : null;
+      _currency =
+          (widget.presetGroupId != null ? presetGroup?.currency : null) ??
+              state.baseCurrency;
       _categoryId =
           state.categories.isNotEmpty ? state.categories.first.id : '';
       _paymentMethodId = state.paymentMethods.isNotEmpty
@@ -107,6 +116,117 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
           : '';
       _date = DateTime.now();
       _syncRateField(state.baseCurrency);
+      _initSplitStateForGroup(presetGroup);
+    }
+  }
+
+  TextEditingController _controllerForMember(String userId) {
+    return _customSplitControllers.putIfAbsent(
+      userId,
+      TextEditingController.new,
+    );
+  }
+
+  void _initSplitStateForGroup(
+    TravelGroup? group, {
+    ExpenseItem? existing,
+  }) {
+    if (group == null || group.mode != GroupMode.shared) {
+      _splitMode = ExpenseSplitMode.shared;
+      _shareSplitMethod = _ShareSplitMethod.equal;
+      _selectedSplitMemberIds = {};
+      return;
+    }
+
+    final validMemberIds = group.members
+        .map((m) => m.userId)
+        .where((id) => id.isNotEmpty)
+        .toList();
+    for (final id in validMemberIds) {
+      _controllerForMember(id);
+    }
+
+    if (existing != null && existing.groupId == group.id) {
+      _splitMode = existing.splitMode;
+      if (existing.splitMode == ExpenseSplitMode.shared &&
+          existing.splits.isNotEmpty) {
+        final amounts = existing.splits.map((s) => s.shareAmount).toList();
+        final minAmt = amounts.reduce((a, b) => a < b ? a : b);
+        final maxAmt = amounts.reduce((a, b) => a > b ? a : b);
+        final isEqualSubset =
+            (maxAmt - minAmt).abs() <= 0.02 && amounts.every((a) => a > 0);
+        if (isEqualSubset) {
+          _shareSplitMethod = _ShareSplitMethod.equal;
+          _selectedSplitMemberIds =
+              existing.splits.map((s) => s.userId).toSet();
+        } else {
+          _shareSplitMethod = _ShareSplitMethod.custom;
+          _selectedSplitMemberIds = validMemberIds.toSet();
+        }
+        final byUser = {
+          for (final s in existing.splits) s.userId: s.shareAmount,
+        };
+        for (final id in validMemberIds) {
+          final amt = byUser[id] ?? 0.0;
+          _controllerForMember(id).text = amt.toStringAsFixed(2);
+        }
+        return;
+      }
+    } else {
+      _splitMode = ExpenseSplitMode.shared;
+    }
+
+    _shareSplitMethod = _ShareSplitMethod.equal;
+    _selectedSplitMemberIds = validMemberIds.toSet();
+    for (final id in validMemberIds) {
+      _controllerForMember(id).clear();
+    }
+  }
+
+  double _targetGroupAmount(FinanceUiState state, TravelGroup group) {
+    final parsedAmount = double.tryParse(_amountController.text.trim()) ?? 0.0;
+    final parsedRate = double.tryParse(_rateController.text.trim()) ?? 1.0;
+    double raw;
+    if (_currency == group.currency) {
+      raw = parsedAmount;
+    } else if (group.currency == state.baseCurrency) {
+      raw = parsedAmount * parsedRate;
+    } else {
+      raw = parsedAmount * state.rateBetween(_currency, group.currency);
+    }
+    return double.parse(raw.toStringAsFixed(2));
+  }
+
+  List<ExpenseSplitInput> _computeEqualSplitInputs(
+    List<String> memberIds,
+    double total,
+  ) {
+    if (memberIds.isEmpty) return const [];
+    final totalCents = (total * 100).round();
+    final baseCents = totalCents ~/ memberIds.length;
+    final remainder = totalCents - (baseCents * memberIds.length);
+    return [
+      for (var i = 0; i < memberIds.length; i++)
+        ExpenseSplitInput(
+          userId: memberIds[i],
+          shareAmount: (baseCents + (i < remainder ? 1 : 0)) / 100.0,
+        ),
+    ];
+  }
+
+  void _fillCustomSplitsEvenly(TravelGroup group, double targetTotal) {
+    final validMemberIds = group.members
+        .map((m) => m.userId)
+        .where((id) => id.isNotEmpty)
+        .toList();
+    if (validMemberIds.isEmpty) return;
+    final chosen = validMemberIds.where(_selectedSplitMemberIds.contains).toList();
+    final recipients = chosen.isNotEmpty ? chosen : validMemberIds;
+    final shares = _computeEqualSplitInputs(recipients, targetTotal);
+    final byUser = {for (final s in shares) s.userId: s.shareAmount};
+    for (final id in validMemberIds) {
+      final val = byUser[id] ?? 0.0;
+      _controllerForMember(id).text = val.toStringAsFixed(2);
     }
   }
 
@@ -122,6 +242,9 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
     _sourceController.dispose();
     _rateController.dispose();
     _noteController.dispose();
+    for (final controller in _customSplitControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -304,6 +427,77 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
       final title = _titleController.text.trim();
       final note = _noteController.text.trim();
 
+      ExpenseSplitMode effectiveSplitMode = ExpenseSplitMode.shared;
+      List<ExpenseSplitInput>? splitInputs;
+      if (_scope == ExpenseScope.group && _groupId != null) {
+        final selectedGroup = state.groupById(_groupId!);
+        if (selectedGroup != null && selectedGroup.mode == GroupMode.shared) {
+          effectiveSplitMode = _splitMode;
+          final validMemberIds = selectedGroup.members
+              .map((m) => m.userId)
+              .where((id) => id.isNotEmpty)
+              .toList();
+          if (effectiveSplitMode == ExpenseSplitMode.shared &&
+              validMemberIds.length > 1) {
+            final targetGroupTotal = _targetGroupAmount(state, selectedGroup);
+            if (_shareSplitMethod == _ShareSplitMethod.equal) {
+              final chosen = validMemberIds
+                  .where(_selectedSplitMemberIds.contains)
+                  .toList();
+              if (chosen.isEmpty) {
+                if (mounted) {
+                  setState(() => _submitting = false);
+                  AppAlert.error(context, l10n.splitValidationSelectMember);
+                }
+                return;
+              }
+              if (chosen.length < validMemberIds.length) {
+                splitInputs =
+                    _computeEqualSplitInputs(chosen, targetGroupTotal);
+              }
+            } else {
+              var allocated = 0.0;
+              final customList = <ExpenseSplitInput>[];
+              for (final uid in validMemberIds) {
+                final rawText = _controllerForMember(uid).text.trim();
+                final val = rawText.isEmpty ? 0.0 : double.tryParse(rawText);
+                if (val == null || val < 0) {
+                  if (mounted) {
+                    setState(() => _submitting = false);
+                    AppAlert.error(context, l10n.validationNonNegativeAmount);
+                  }
+                  return;
+                }
+                final rounded = double.parse(val.toStringAsFixed(2));
+                allocated += rounded;
+                if (rounded > 0) {
+                  customList.add(
+                    ExpenseSplitInput(userId: uid, shareAmount: rounded),
+                  );
+                }
+              }
+              if ((allocated - targetGroupTotal).abs() > 0.005 ||
+                  customList.isEmpty) {
+                if (mounted) {
+                  setState(() => _submitting = false);
+                  AppAlert.error(
+                    context,
+                    l10n.splitValidationMustMatchTotal(
+                      CurrencyFormatter.format(
+                        targetGroupTotal,
+                        selectedGroup.currency,
+                      ),
+                    ),
+                  );
+                }
+                return;
+              }
+              splitInputs = customList;
+            }
+          }
+        }
+      }
+
       final notifier = ref.read(financeUiProvider.notifier);
       if (_isEditing) {
         await notifier.updateExpense(
@@ -318,6 +512,8 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
           date: _date,
           title: title,
           note: note,
+          splitMode: effectiveSplitMode,
+          splits: splitInputs,
         );
       } else {
         await notifier.addExpense(
@@ -331,6 +527,8 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
           date: _date,
           title: title,
           note: note,
+          splitMode: effectiveSplitMode,
+          splits: splitInputs,
         );
       }
 
@@ -517,6 +715,7 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                         if (grp != null) {
                           _currency = grp.currency;
                           _syncRateField(state.baseCurrency);
+                          _initSplitStateForGroup(grp);
                         }
                       } else if (_scope == ExpenseScope.daily) {
                         _currency = state.baseCurrency;
@@ -586,6 +785,7 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                       if (grp != null) {
                         _currency = grp.currency;
                         _syncRateField(state.baseCurrency);
+                        _initSplitStateForGroup(grp);
                       }
                     });
                   },
@@ -708,6 +908,340 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                       ),
                     ],
                   ),
+                ),
+              ],
+              // Shared Group: Self Pay vs. Share Pay (Equal by selected members or Custom Amounts)
+              if (isTravelScope) ...[
+                Builder(
+                  builder: (context) {
+                    final selectedGroup =
+                        _groupId != null ? state.groupById(_groupId!) : null;
+                    if (selectedGroup == null ||
+                        selectedGroup.mode != GroupMode.shared) {
+                      return const SizedBox.shrink();
+                    }
+                    final validMembers = selectedGroup.members
+                        .where((m) => m.userId.isNotEmpty)
+                        .toList();
+                    final targetGroupTotal =
+                        _targetGroupAmount(state, selectedGroup);
+                    final chosenMembers = validMembers
+                        .where(
+                          (m) => _selectedSplitMemberIds.contains(m.userId),
+                        )
+                        .toList();
+                    final equalPerPerson = chosenMembers.isNotEmpty
+                        ? targetGroupTotal / chosenMembers.length
+                        : 0.0;
+
+                    var customAllocated = 0.0;
+                    for (final m in validMembers) {
+                      customAllocated +=
+                          double.tryParse(_controllerForMember(m.userId).text.trim()) ??
+                              0.0;
+                    }
+                    final customDiff = double.parse(
+                      (targetGroupTotal - customAllocated).toStringAsFixed(2),
+                    );
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.splitPayTypeLabel,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: palette.inkMuted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SegmentedButton<ExpenseSplitMode>(
+                          key: const ValueKey('group_split_mode_toggle'),
+                          segments: [
+                            ButtonSegment(
+                              value: ExpenseSplitMode.shared,
+                              label: Text(l10n.splitModeSharePay),
+                              icon: const Icon(Icons.groups_outlined, size: 17),
+                            ),
+                            ButtonSegment(
+                              value: ExpenseSplitMode.self,
+                              label: Text(l10n.splitModeSelfPay),
+                              icon: const Icon(
+                                Icons.person_outline_rounded,
+                                size: 17,
+                              ),
+                            ),
+                          ],
+                          selected: {_splitMode},
+                          onSelectionChanged: (selection) {
+                            setState(() => _splitMode = selection.first);
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        if (_splitMode == ExpenseSplitMode.self)
+                          Container(
+                            key: const ValueKey('split_self_pay_hint_box'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.ledgerWell,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: palette.hairline),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.person_outline_rounded,
+                                  size: 16,
+                                  color: palette.inkMuted,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l10n.splitSelfPayHint,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: palette.inkMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (validMembers.length > 1)
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: palette.ledgerWell,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: palette.hairline),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SegmentedButton<_ShareSplitMethod>(
+                                  key: const ValueKey(
+                                    'share_split_method_toggle',
+                                  ),
+                                  segments: [
+                                    ButtonSegment(
+                                      value: _ShareSplitMethod.equal,
+                                      label: Text(l10n.splitMethodEqual),
+                                    ),
+                                    ButtonSegment(
+                                      value: _ShareSplitMethod.custom,
+                                      label: Text(l10n.splitMethodCustom),
+                                    ),
+                                  ],
+                                  selected: {_shareSplitMethod},
+                                  onSelectionChanged: (selection) {
+                                    setState(() {
+                                      _shareSplitMethod = selection.first;
+                                      if (_shareSplitMethod ==
+                                          _ShareSplitMethod.custom) {
+                                        final allBlank = validMembers.every(
+                                          (m) => _controllerForMember(m.userId)
+                                              .text
+                                              .trim()
+                                              .isEmpty,
+                                        );
+                                        if (allBlank && targetGroupTotal > 0) {
+                                          _fillCustomSplitsEvenly(
+                                            selectedGroup,
+                                            targetGroupTotal,
+                                          );
+                                        }
+                                      }
+                                    });
+                                  },
+                                ),
+                                const SizedBox(height: 10),
+                                if (_shareSplitMethod ==
+                                    _ShareSplitMethod.equal) ...[
+                                  Text(
+                                    l10n.splitSelectMembersLabel,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: palette.inkMuted,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (final m in validMembers)
+                                        FilterChip(
+                                          key: ValueKey(
+                                            'split_member_chip_${m.userId}',
+                                          ),
+                                          label: Text(m.name),
+                                          selected: _selectedSplitMemberIds
+                                              .contains(m.userId),
+                                          onSelected: (selected) {
+                                            setState(() {
+                                              final next = Set<String>.from(
+                                                _selectedSplitMemberIds,
+                                              );
+                                              if (selected) {
+                                                next.add(m.userId);
+                                              } else if (next.length > 1) {
+                                                next.remove(m.userId);
+                                              }
+                                              _selectedSplitMemberIds = next;
+                                            });
+                                          },
+                                        ),
+                                    ],
+                                  ),
+                                  if (targetGroupTotal > 0 &&
+                                      chosenMembers.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      l10n.splitEqualPerPerson(
+                                        CurrencyFormatter.format(
+                                          equalPerPerson,
+                                          selectedGroup.currency,
+                                        ),
+                                        chosenMembers.length,
+                                        validMembers.length,
+                                      ),
+                                      style:
+                                          theme.textTheme.labelMedium?.copyWith(
+                                        color: palette.travel,
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ] else ...[
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          l10n.splitCustomHelper(
+                                            selectedGroup.currency,
+                                            CurrencyFormatter.format(
+                                              targetGroupTotal,
+                                              selectedGroup.currency,
+                                            ),
+                                          ),
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: palette.inkMuted,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () {
+                                          setState(() {
+                                            _fillCustomSplitsEvenly(
+                                              selectedGroup,
+                                              targetGroupTotal,
+                                            );
+                                          });
+                                        },
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        child: Text(l10n.splitCustomSplitEvenly),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  for (final m in validMembers) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            flex: 3,
+                                            child: Text(
+                                              m.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            flex: 2,
+                                            child: TextFormField(
+                                              key: ValueKey(
+                                                'custom_split_field_${m.userId}',
+                                              ),
+                                              controller:
+                                                  _controllerForMember(m.userId),
+                                              keyboardType: const TextInputType
+                                                  .numberWithOptions(
+                                                decimal: true,
+                                              ),
+                                              onChanged: (_) => setState(() {}),
+                                              decoration: InputDecoration(
+                                                hintText: '0.00',
+                                                prefixText:
+                                                    '${CurrencyFormatter.symbolFor(selectedGroup.currency)} ',
+                                                isDense: true,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                  if (targetGroupTotal > 0)
+                                    Text(
+                                      customDiff.abs() <= 0.005
+                                          ? l10n.splitCustomMatched(
+                                              CurrencyFormatter.format(
+                                                targetGroupTotal,
+                                                selectedGroup.currency,
+                                              ),
+                                            )
+                                          : (customDiff > 0
+                                              ? l10n.splitCustomRemaining(
+                                                  CurrencyFormatter.format(
+                                                    customDiff,
+                                                    selectedGroup.currency,
+                                                  ),
+                                                )
+                                              : l10n.splitCustomOver(
+                                                  CurrencyFormatter.format(
+                                                    customDiff.abs(),
+                                                    selectedGroup.currency,
+                                                  ),
+                                                )),
+                                      style:
+                                          theme.textTheme.labelMedium?.copyWith(
+                                        color: customDiff.abs() <= 0.005
+                                            ? palette.savings
+                                            : palette.expense,
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ],
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ],
               const SizedBox(height: 12),

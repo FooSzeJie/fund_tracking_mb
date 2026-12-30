@@ -345,6 +345,34 @@ class TransactionDetailScreen extends ConsumerWidget {
                                         context.push('/groups/${linkedGroup.id}')
                                     : null,
                               ),
+                              if (linkedGroup != null &&
+                                  linkedGroup.mode == GroupMode.shared) ...[
+                                const Divider(indent: 52),
+                                _DetailRow(
+                                  icon: expense.splitMode ==
+                                          ExpenseSplitMode.self
+                                      ? Icons.person_outline_rounded
+                                      : Icons.groups_outlined,
+                                  iconColor: expense.splitMode ==
+                                          ExpenseSplitMode.self
+                                      ? theme.colorScheme.primary
+                                      : palette.travel,
+                                  label: l10n.txDetailPaymentTypeLabel,
+                                  value: expense.splitMode ==
+                                          ExpenseSplitMode.self
+                                      ? l10n.splitModeSelfPay
+                                      : l10n.splitModeSharePay,
+                                ),
+                                if (expense.paidByDisplayName.isNotEmpty) ...[
+                                  const Divider(indent: 52),
+                                  _DetailRow(
+                                    icon: Icons.badge_outlined,
+                                    iconColor: palette.inkPrimary,
+                                    label: l10n.txDetailPaidByLabel,
+                                    value: expense.paidByDisplayName,
+                                  ),
+                                ],
+                              ],
                               const Divider(indent: 52),
                               _DetailRow(
                                 icon: category?.icon ?? Icons.category_outlined,
@@ -418,6 +446,125 @@ class TransactionDetailScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
+                        if (linkedGroup != null &&
+                            linkedGroup.mode == GroupMode.shared) ...[
+                          const SizedBox(height: 16),
+                          Builder(
+                            builder: (context) {
+                              final isSelf =
+                                  expense.splitMode == ExpenseSplitMode.self;
+                              final groupTotal = expense.groupAmount ??
+                                  (expense.amount *
+                                      state.rateBetween(
+                                        expense.currency,
+                                        linkedGroup.currency,
+                                      ));
+                              final rows = <(String, double)>[];
+                              if (!isSelf) {
+                                if (expense.splits.isNotEmpty) {
+                                  for (final s in expense.splits) {
+                                    rows.add((
+                                      s.displayName.isNotEmpty
+                                          ? s.displayName
+                                          : s.userId,
+                                      s.shareAmount,
+                                    ));
+                                  }
+                                } else if (linkedGroup.members.isNotEmpty) {
+                                  final equal =
+                                      groupTotal / linkedGroup.members.length;
+                                  for (final m in linkedGroup.members) {
+                                    rows.add((m.name, equal));
+                                  }
+                                }
+                              }
+                              return Card(
+                                key: const ValueKey(
+                                  'tx_detail_split_breakdown',
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        l10n.txDetailSplitBreakdownTitle,
+                                        style: theme.textTheme.labelLarge
+                                            ?.copyWith(
+                                          color: palette.inkMuted,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      if (isSelf)
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              Icons.person_outline_rounded,
+                                              size: 18,
+                                              color: theme.colorScheme.primary,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                l10n.txDetailSelfPaySummary,
+                                                style: theme
+                                                    .textTheme.bodyMedium
+                                                    ?.copyWith(
+                                                  color: palette.inkPrimary,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      else
+                                        for (var i = 0; i < rows.length; i++) ...[
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 5,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    rows[i].$1,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: theme
+                                                        .textTheme.bodyMedium
+                                                        ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                AmountText(
+                                                  amount: rows[i].$2,
+                                                  currency:
+                                                      linkedGroup.currency,
+                                                  style: theme
+                                                      .textTheme.bodyMedium
+                                                      ?.copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          if (i < rows.length - 1)
+                                            const Divider(height: 8),
+                                        ],
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                         const SizedBox(height: 22),
                         FilledButton.icon(
                           onPressed: () => showQuickAddExpenseSheet(
