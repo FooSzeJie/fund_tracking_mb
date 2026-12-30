@@ -577,12 +577,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Singapore Trip 2026'));
     await tester.pumpAndSettle();
-    await tester.drag(
-      find.byType(CustomScrollView).last,
-      const Offset(0, -450),
+    final groupTx = find.text('Chilli crab dinner at Marina Bay');
+    await tester.scrollUntilVisible(
+      groupTx,
+      250,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
     await tester.pumpAndSettle();
-    final groupTx = find.text('Chilli crab dinner at Marina Bay');
     await tester.tap(groupTx);
     await tester.pumpAndSettle();
 
@@ -1923,5 +1928,167 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Weekend UI Freelance'), findsNothing);
     expect(find.text('Chicken rice & iced tea'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Shared group supports Self Pay and Share Pay (equal/custom splits) with accurate settlements & filters',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fakeApi = FakeFinanceApiClient();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(api: fakeApi),
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Groups -> Singapore Trip 2026 (SHARED, 2 members: Alex + Mei Lin, seeded S$145.00 shared)
+    await tester.tap(find.text('Groups'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Singapore Trip 2026'));
+    await tester.pumpAndSettle();
+
+    // Header shows Shared vs Self Pay breakdown (S$145.00 / S$0.00)
+    expect(
+      find.byKey(const ValueKey('group_shared_self_breakdown')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('group_suggested_settlements')),
+      findsOneWidget,
+    );
+    expect(find.text('Mei Lin pays Alex (You)'), findsOneWidget);
+    expect(find.text('S\$72.50'), findsWidgets);
+
+    // 1. Add a Self Pay expense (S$55.00 "Personal souvenir")
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('group_split_mode_toggle')),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount'),
+      '55',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('group_split_mode_toggle')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('group_split_mode_toggle')),
+        matching: find.text('Self Pay'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('split_self_pay_hint_box')),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick_add_title_field')),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('quick_add_title_field')),
+      'Personal souvenir',
+    );
+    await tester.ensureVisible(find.text('Save Expense'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Expense'));
+    await tester.pumpAndSettle();
+
+    // Group Total Spent = S$200.00 (Shared: S$145.00, Self: S$55.00); Mei Lin still owes S$72.50
+    expect(find.text('S\$200.00'), findsWidgets);
+    expect(find.text('S\$55.00'), findsWidgets);
+    expect(find.text('S\$72.50'), findsWidgets);
+
+    // 2. Add a Share Pay -> Custom Amounts expense (S$100.00 "Boat cruise": Alex 30, Mei Lin 70)
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount'),
+      '100',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('share_split_method_toggle')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom Amounts'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('custom_split_field_user-1')),
+      '30',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('custom_split_field_user-2')),
+      '70',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Matched (S\$100.00)'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('quick_add_title_field')),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('quick_add_title_field')),
+      'Boat cruise',
+    );
+    await tester.ensureVisible(find.text('Save Expense'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Expense'));
+    await tester.pumpAndSettle();
+
+    // Group Total Spent = S$300.00 (Shared: S$245.00, Self: S$55.00)
+    // Settlement transfer updated: Mei Lin now owes 72.50 + 70.00 = S$142.50
+    expect(find.text('S\$300.00'), findsWidgets);
+    expect(find.text('S\$245.00'), findsWidgets);
+    expect(find.text('S\$142.50'), findsWidgets);
+
+    // Scroll to expense filters and filter by Self Pay -> only Personal souvenir shows
+    final groupScrollable = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('group_filter_self_chip')),
+      250,
+      scrollable: groupScrollable.first,
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('group_filter_self_chip')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('group_filter_self_chip')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Personal souvenir'),
+      200,
+      scrollable: groupScrollable.first,
+    );
+    expect(find.text('Personal souvenir'), findsOneWidget);
+    expect(find.text('Boat cruise'), findsNothing);
+
+    // Open Self Pay item detail -> verify Split Type = Self Pay & breakdown card
+    await tester.tap(find.text('Personal souvenir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Split Type'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('tx_detail_split_breakdown')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Paid 100% by payer · 0 owed by other members'),
+      findsOneWidget,
+    );
   });
 }
