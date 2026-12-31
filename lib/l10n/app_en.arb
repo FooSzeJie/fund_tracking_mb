@@ -929,5 +929,14 @@
   "txDetailPaymentTypeLabel": "Split Type",
   "txDetailPaidByLabel": "Paid By",
   "txDetailSplitBreakdownTitle": "Member Split Breakdown",
-  "txDetailSelfPaySummary": "Paid 100% by payer · 0 owed by other members"
+  "txDetailSelfPaySummary": "Paid 100% by payer · 0 owed by other members",
+  "scanReceiptButton": "Scan Receipt",
+  "scanReceiptSheetTitle": "Scan Receipt",
+  "scanReceiptCamera": "Take Photo (Camera)",
+  "scanReceiptGallery": "Choose from Gallery",
+  "scanReceiptScanning": "Reading receipt...",
+  "scanReceiptFilledSnack": "Receipt scanned — please verify the filled fields",
+  "scanReceiptNoMatchSnack": "Could not detect an amount. Please enter it manually.",
+  "scanReceiptFailedSnack": "Unable to scan receipt right now",
+  "scanReceiptCandidatesLabel": "Detected amounts (tap to switch)"
 }

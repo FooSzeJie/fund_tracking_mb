@@ -1467,4 +1467,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get txDetailSelfPaySummary => '由付款人全额自付 · 其他成员无需分摊';
+
+  @override
+  String get scanReceiptButton => '扫描收据';
+
+  @override
+  String get scanReceiptSheetTitle => '扫描收据';
+
+  @override
+  String get scanReceiptCamera => '拍照扫描';
+
+  @override
+  String get scanReceiptGallery => '从相册选择';
+
+  @override
+  String get scanReceiptScanning => '正在识别收据...';
+
+  @override
+  String get scanReceiptFilledSnack => '已识别收据，请确认自动填写的内容';
+
+  @override
+  String get scanReceiptNoMatchSnack => '未识别到金额，请手动输入。';
+
+  @override
+  String get scanReceiptFailedSnack => '暂时无法扫描收据';
+
+  @override
+  String get scanReceiptCandidatesLabel => '识别到的金额（点击切换）';
 }

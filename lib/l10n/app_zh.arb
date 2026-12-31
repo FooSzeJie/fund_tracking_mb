@@ -453,5 +453,14 @@
   "txDetailPaymentTypeLabel": "分摊类型",
   "txDetailPaidByLabel": "付款人",
   "txDetailSplitBreakdownTitle": "成员分摊明细",
-  "txDetailSelfPaySummary": "由付款人全额自付 · 其他成员无需分摊"
+  "txDetailSelfPaySummary": "由付款人全额自付 · 其他成员无需分摊",
+  "scanReceiptButton": "扫描收据",
+  "scanReceiptSheetTitle": "扫描收据",
+  "scanReceiptCamera": "拍照扫描",
+  "scanReceiptGallery": "从相册选择",
+  "scanReceiptScanning": "正在识别收据...",
+  "scanReceiptFilledSnack": "已识别收据，请确认自动填写的内容",
+  "scanReceiptNoMatchSnack": "未识别到金额，请手动输入。",
+  "scanReceiptFailedSnack": "暂时无法扫描收据",
+  "scanReceiptCandidatesLabel": "识别到的金额（点击切换）"
 }

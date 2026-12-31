@@ -1522,4 +1522,33 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get txDetailSelfPaySummary =>
       'Paid 100% by payer · 0 owed by other members';
+
+  @override
+  String get scanReceiptButton => 'Scan Receipt';
+
+  @override
+  String get scanReceiptSheetTitle => 'Scan Receipt';
+
+  @override
+  String get scanReceiptCamera => 'Take Photo (Camera)';
+
+  @override
+  String get scanReceiptGallery => 'Choose from Gallery';
+
+  @override
+  String get scanReceiptScanning => 'Reading receipt...';
+
+  @override
+  String get scanReceiptFilledSnack =>
+      'Receipt scanned — please verify the filled fields';
+
+  @override
+  String get scanReceiptNoMatchSnack =>
+      'Could not detect an amount. Please enter it manually.';
+
+  @override
+  String get scanReceiptFailedSnack => 'Unable to scan receipt right now';
+
+  @override
+  String get scanReceiptCandidatesLabel => 'Detected amounts (tap to switch)';
 }

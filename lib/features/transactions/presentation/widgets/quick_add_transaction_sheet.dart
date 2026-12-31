@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/finance_api_service.dart';
+import '../../../../core/services/receipt_scanner_service.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -73,6 +74,8 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
   Set<String> _selectedSplitMemberIds = {};
   late DateTime _date;
   bool _submitting = false;
+  bool _scanningReceipt = false;
+  List<double> _scannedAmountCandidates = const [];
 
   bool get _isEditing => widget.existingExpense != null;
   bool get _canSwitchToIncome => !_isEditing && widget.presetGroupId == null;
@@ -310,6 +313,119 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
     );
     if (picked != null) {
       setState(() => _date = picked);
+    }
+  }
+
+  Future<void> _openScanReceiptPicker() async {
+    if (_scanningReceipt || _submitting) return;
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final palette = context.palette;
+
+    final source = await showModalBottomSheet<ReceiptScanSource>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: palette.hairline,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Text(
+                l10n.scanReceiptSheetTitle,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            ListTile(
+              key: const ValueKey('scan_receipt_camera_option'),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(l10n.scanReceiptCamera),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              onTap: () => Navigator.of(sheetCtx).pop(ReceiptScanSource.camera),
+            ),
+            ListTile(
+              key: const ValueKey('scan_receipt_gallery_option'),
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(l10n.scanReceiptGallery),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              onTap: () =>
+                  Navigator.of(sheetCtx).pop(ReceiptScanSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (source == null || !mounted) return;
+    await _scanReceiptFrom(source);
+  }
+
+  Future<void> _scanReceiptFrom(ReceiptScanSource source) async {
+    final l10n = context.l10n;
+    final state = ref.read(financeUiProvider);
+
+    setState(() => _scanningReceipt = true);
+    try {
+      final result = await ref.read(receiptScannerProvider).scanReceipt(
+            source: source,
+            allowedCurrencies: state.availableCurrencies,
+          );
+      if (!mounted || result == null) return;
+
+      if (!result.hasAnyField) {
+        AppAlert.info(context, l10n.scanReceiptNoMatchSnack);
+        return;
+      }
+
+      setState(() {
+        if (result.currency != null &&
+            state.availableCurrencies.contains(result.currency)) {
+          _currency = result.currency!;
+          _syncRateField(state.baseCurrency);
+        }
+        if (result.amount != null) {
+          _amountController.text = CurrencyFormatter.isZeroDecimal(_currency)
+              ? result.amount!.toStringAsFixed(0)
+              : result.amount!.toStringAsFixed(2);
+        }
+        _scannedAmountCandidates = result.candidateAmounts;
+        if (result.merchantTitle != null &&
+            result.merchantTitle!.trim().isNotEmpty) {
+          _titleController.text = result.merchantTitle!.trim();
+        }
+        if (result.date != null) {
+          _date = result.date!;
+        }
+      });
+
+      AppAlert.success(context, l10n.scanReceiptFilledSnack);
+    } catch (_) {
+      if (mounted) {
+        AppAlert.error(context, l10n.scanReceiptFailedSnack);
+      }
+    } finally {
+      if (mounted) setState(() => _scanningReceipt = false);
     }
   }
 
@@ -793,6 +909,27 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
               ],
               const SizedBox(height: 14),
 
+              // On-device Receipt OCR Scan button (Expense mode only)
+              if (!_isIncomeMode) ...[
+                OutlinedButton.icon(
+                  key: const ValueKey('quick_add_scan_receipt_btn'),
+                  onPressed: _scanningReceipt ? null : _openScanReceiptPicker,
+                  icon: _scanningReceipt
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.document_scanner_outlined, size: 18),
+                  label: Text(
+                    _scanningReceipt
+                        ? l10n.scanReceiptScanning
+                        : l10n.scanReceiptButton,
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+
               // Amount + Currency input pair
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -839,6 +976,49 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
                   ),
                 ],
               ),
+
+              // Candidate total chips after scanning a receipt (1-tap switch)
+              if (!_isIncomeMode && _scannedAmountCandidates.length > 1) ...[
+                const SizedBox(height: 10),
+                Column(
+                  key: const ValueKey('scan_receipt_candidates_bar'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.scanReceiptCandidatesLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: palette.inkMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final candidate in _scannedAmountCandidates)
+                          FilterChip(
+                            label: Text(
+                              CurrencyFormatter.format(candidate, _currency),
+                              style: const TextStyle(
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                            selected: (parsedAmount - candidate).abs() < 0.005,
+                            onSelected: (_) {
+                              setState(() {
+                                _amountController.text =
+                                    CurrencyFormatter.isZeroDecimal(_currency)
+                                        ? candidate.toStringAsFixed(0)
+                                        : candidate.toStringAsFixed(2);
+                              });
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
 
               // Multi-currency home equivalent preview & locked rate editor
               if (showFxRow) ...[

@@ -2728,6 +2728,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paid 100% by payer · 0 owed by other members'**
   String get txDetailSelfPaySummary;
+
+  /// No description provided for @scanReceiptButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Receipt'**
+  String get scanReceiptButton;
+
+  /// No description provided for @scanReceiptSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Receipt'**
+  String get scanReceiptSheetTitle;
+
+  /// No description provided for @scanReceiptCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Photo (Camera)'**
+  String get scanReceiptCamera;
+
+  /// No description provided for @scanReceiptGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from Gallery'**
+  String get scanReceiptGallery;
+
+  /// No description provided for @scanReceiptScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading receipt...'**
+  String get scanReceiptScanning;
+
+  /// No description provided for @scanReceiptFilledSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt scanned — please verify the filled fields'**
+  String get scanReceiptFilledSnack;
+
+  /// No description provided for @scanReceiptNoMatchSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not detect an amount. Please enter it manually.'**
+  String get scanReceiptNoMatchSnack;
+
+  /// No description provided for @scanReceiptFailedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to scan receipt right now'**
+  String get scanReceiptFailedSnack;
+
+  /// No description provided for @scanReceiptCandidatesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected amounts (tap to switch)'**
+  String get scanReceiptCandidatesLabel;
 }
 
 class _AppLocalizationsDelegate
