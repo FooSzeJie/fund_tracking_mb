@@ -9,6 +9,7 @@ import 'package:personal_finance_tracking_mobile/core/config/app_env.dart';
 import 'package:personal_finance_tracking_mobile/core/config/app_version.dart';
 import 'package:personal_finance_tracking_mobile/core/network/api_client.dart';
 import 'package:personal_finance_tracking_mobile/core/network/finance_api_service.dart';
+import 'package:personal_finance_tracking_mobile/core/services/receipt_scanner_service.dart';
 import 'package:personal_finance_tracking_mobile/core/storage/auth_session_storage.dart';
 import 'package:personal_finance_tracking_mobile/core/utils/currency_formatter.dart';
 
@@ -2091,4 +2092,139 @@ void main() {
       findsOneWidget,
     );
   });
+
+  test('ReceiptParser extracts total, currency, merchant, and date from receipts and e-wallet screenshots', () {
+    // 1. Malaysian printed receipt with Subtotal, SST, Grand Total, Cash & Change
+    const myReceipt = '''
+TAX INVOICE
+ORIENTAL KOPI PAVILION
+Date: 30/12/2026 12:45
+Nasi Lemak        18.90
+Polo Bun           6.50
+Subtotal          25.40
+SST 6%             1.52
+GRAND TOTAL   RM  26.92
+CASH TENDERED     50.00
+CHANGE            23.08
+''';
+    final parsedMy = ReceiptParser.parse(
+      myReceipt,
+      allowedCurrencies: const ['MYR', 'SGD', 'USD'],
+    );
+    expect(parsedMy.amount, 26.92);
+    expect(parsedMy.currency, 'MYR');
+    expect(parsedMy.merchantTitle, 'ORIENTAL KOPI PAVILION');
+    expect(parsedMy.date, DateTime(2026, 12, 30));
+    expect(parsedMy.candidateAmounts.length, greaterThan(1));
+
+    // 2. TNG eWallet screenshot (must ignore Wallet Balance RM 240.00)
+    const tngScreenshot = '''
+Payment Successful
+FamilyMart Bukit Bintang
+Amount Paid
+-RM 18.50
+Wallet Balance RM 240.00
+31 Dec 2026
+''';
+    final parsedTng = ReceiptParser.parse(
+      tngScreenshot,
+      allowedCurrencies: const ['MYR', 'SGD'],
+    );
+    expect(parsedTng.amount, 18.50);
+    expect(parsedTng.currency, 'MYR');
+    expect(parsedTng.merchantTitle, 'FamilyMart Bukit Bintang');
+    expect(parsedTng.date, DateTime(2026, 12, 31));
+
+    // 3. Singapore receipt (S\$ -> SGD)
+    const sgReceipt = '''
+MARINA BAY CAFE
+2026-12-25
+Total Payable S\$ 45.80
+''';
+    final parsedSg = ReceiptParser.parse(
+      sgReceipt,
+      allowedCurrencies: const ['MYR', 'SGD', 'USD'],
+    );
+    expect(parsedSg.amount, 45.80);
+    expect(parsedSg.currency, 'SGD');
+    expect(parsedSg.merchantTitle, 'MARINA BAY CAFE');
+    expect(parsedSg.date, DateTime(2026, 12, 25));
+  });
+
+  testWidgets(
+      'Quick Add Scan Receipt auto-fills amount, currency, title, date and lets user switch candidate totals',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final stubScanner = _StubReceiptScannerService(
+      ReceiptScanResult(
+        amount: 26.92,
+        candidateAmounts: const [26.92, 25.40],
+        currency: 'MYR',
+        merchantTitle: 'Oriental Kopi',
+        date: DateTime.now(),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(
+          extra: [receiptScannerProvider.overrideWithValue(stubScanner)],
+        ),
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Add Expense'));
+    await tester.pumpAndSettle();
+
+    // Tap Scan Receipt -> Choose from Gallery
+    await tester.tap(find.byKey(const ValueKey('quick_add_scan_receipt_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('scan_receipt_gallery_option')));
+    await tester.pumpAndSettle();
+
+    expect(stubScanner.lastSource, ReceiptScanSource.gallery);
+    expect(find.text('26.92'), findsOneWidget);
+    expect(find.text('Oriental Kopi'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('scan_receipt_candidates_bar')),
+      findsOneWidget,
+    );
+
+    // Tap runner-up candidate chip RM 25.40 -> updates Amount field cleanly
+    await tester.tap(find.text('RM 25.40'));
+    await tester.pumpAndSettle();
+    expect(find.text('25.40'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Save Expense'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Expense'));
+    await tester.pumpAndSettle();
+
+    // Verify saved expense appears in Daily Activity
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oriental Kopi'), findsOneWidget);
+    expect(find.text('-RM 25.40'), findsOneWidget);
+  });
+}
+
+class _StubReceiptScannerService implements ReceiptScannerService {
+  _StubReceiptScannerService(this.result);
+
+  final ReceiptScanResult? result;
+  ReceiptScanSource? lastSource;
+
+  @override
+  Future<ReceiptScanResult?> scanReceipt({
+    required ReceiptScanSource source,
+    List<String> allowedCurrencies = const [],
+  }) async {
+    lastSource = source;
+    return result;
+  }
 }
