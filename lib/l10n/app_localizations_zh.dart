@@ -1374,4 +1374,124 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get incomeBadgeLabel => '收入';
+
+  @override
+  String get splitPayTypeLabel => '分摊方式';
+
+  @override
+  String get splitModeSharePay => '共同分摊';
+
+  @override
+  String get splitModeSelfPay => '自己承担';
+
+  @override
+  String get splitSelfPayHint => '由你自己全额承担，其他成员无需分摊，仍计入群组总支出。';
+
+  @override
+  String get splitMethodEqual => '平均分摊';
+
+  @override
+  String get splitMethodCustom => '自定义金额';
+
+  @override
+  String get splitSelectMembersLabel => '选择分摊成员';
+
+  @override
+  String splitEqualPerPerson(String amount, int count, int total) {
+    return '每人 $amount · $count/$total 位成员';
+  }
+
+  @override
+  String splitCustomHelper(String currency, String total) {
+    return '输入每人金额（$currency，总计 $total）';
+  }
+
+  @override
+  String get splitCustomSplitEvenly => '平均分配';
+
+  @override
+  String splitCustomMatched(String total) {
+    return '金额一致（$total）';
+  }
+
+  @override
+  String splitCustomRemaining(String amount) {
+    return '还差 $amount 未分配';
+  }
+
+  @override
+  String splitCustomOver(String amount) {
+    return '超出总金额 $amount';
+  }
+
+  @override
+  String get splitValidationSelectMember => '请至少选择 1 位分摊成员';
+
+  @override
+  String splitValidationMustMatchTotal(String total) {
+    return '自定义分摊总额必须等于群组金额（$total）';
+  }
+
+  @override
+  String get groupDetailSharedSpent => '共同支出';
+
+  @override
+  String get groupDetailSelfSpent => '自付支出';
+
+  @override
+  String get groupDetailSuggestedSettlement => '建议结算';
+
+  @override
+  String groupDetailTransferLine(String from, String to) {
+    return '$from 付给 $to';
+  }
+
+  @override
+  String groupExpenseShareCountBadge(int count) {
+    return '分摊 · $count人';
+  }
+
+  @override
+  String groupExpensePaidBy(String name) {
+    return '$name 付款';
+  }
+
+  @override
+  String get txDetailPaymentTypeLabel => '分摊类型';
+
+  @override
+  String get txDetailPaidByLabel => '付款人';
+
+  @override
+  String get txDetailSplitBreakdownTitle => '成员分摊明细';
+
+  @override
+  String get txDetailSelfPaySummary => '由付款人全额自付 · 其他成员无需分摊';
+
+  @override
+  String get scanReceiptButton => '扫描收据';
+
+  @override
+  String get scanReceiptSheetTitle => '扫描收据';
+
+  @override
+  String get scanReceiptCamera => '拍照扫描';
+
+  @override
+  String get scanReceiptGallery => '从相册选择';
+
+  @override
+  String get scanReceiptScanning => '正在识别收据...';
+
+  @override
+  String get scanReceiptFilledSnack => '已识别收据，请确认自动填写的内容';
+
+  @override
+  String get scanReceiptNoMatchSnack => '未识别到金额，请手动输入。';
+
+  @override
+  String get scanReceiptFailedSnack => '暂时无法扫描收据';
+
+  @override
+  String get scanReceiptCandidatesLabel => '识别到的金额（点击切换）';
 }

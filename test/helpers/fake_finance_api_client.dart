@@ -326,6 +326,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
     required DateTime expenseDate,
     String title = '',
     required String note,
+    String? splitMode,
+    List<ExpenseSplitInput>? splits,
   }) {
     final cat = _categories.firstWhere(
       (c) => c.id == categoryId,
@@ -356,6 +358,28 @@ class FakeFinanceApiClient implements FinanceApiClient {
       }
     }
 
+    final resolvedSplitMode = usageMode == 'GROUP'
+        ? (splitMode?.toUpperCase() == 'SELF' ? 'SELF' : 'SHARED')
+        : 'SHARED';
+    final splitDtos = (usageMode == 'GROUP' &&
+            resolvedSplitMode == 'SHARED' &&
+            splits != null &&
+            splits.isNotEmpty)
+        ? splits
+            .map(
+              (s) => ExpenseSplitDto(
+                id: 'split-${++_idCounter}',
+                userId: s.userId,
+                displayName: s.userId == _profile.id
+                    ? _profile.displayName
+                    : (s.userId == 'user-2' ? 'Mei Lin' : 'Member'),
+                shareAmount: double.parse(s.shareAmount.toStringAsFixed(2)),
+                isSettled: false,
+              ),
+            )
+            .toList()
+        : const <ExpenseSplitDto>[];
+
     return ExpenseDto(
       id: id,
       usageMode: usageMode,
@@ -383,6 +407,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
       ),
       title: title.trim(),
       note: note.trim(),
+      splitMode: resolvedSplitMode,
+      splits: splitDtos,
     );
   }
 
@@ -741,6 +767,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
     required DateTime expenseDate,
     String title = '',
     required String note,
+    String? splitMode,
+    List<ExpenseSplitInput>? splits,
   }) async {
     final created = _makeExpense(
       id: 'exp-${++_idCounter}',
@@ -754,6 +782,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
       expenseDate: expenseDate,
       title: title,
       note: note,
+      splitMode: splitMode,
+      splits: splits,
     );
     _expenses.insert(0, created);
     return created;
@@ -772,6 +802,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
     required DateTime expenseDate,
     String title = '',
     required String note,
+    String? splitMode,
+    List<ExpenseSplitInput>? splits,
   }) async {
     final updated = _makeExpense(
       id: id,
@@ -785,6 +817,8 @@ class FakeFinanceApiClient implements FinanceApiClient {
       expenseDate: expenseDate,
       title: title,
       note: note,
+      splitMode: splitMode,
+      splits: splits,
     );
     final idx = _expenses.indexWhere((e) => e.id == id);
     if (idx >= 0) {
@@ -981,33 +1015,110 @@ class FakeFinanceApiClient implements FinanceApiClient {
     final groupExpenses = _expenses
         .where((e) => e.usageMode == 'GROUP' && e.groupId == groupId)
         .toList();
-    final total = groupExpenses.fold<double>(
-      0.0,
-      (sum, e) => sum + (e.groupAmount ?? e.amount),
-    );
-    final share = group.memberCount > 0 ? total / group.memberCount : total;
-    final members = <MemberBalanceDto>[
-      MemberBalanceDto(
-        userId: _profile.id,
-        displayName: _profile.displayName,
-        totalPaid: total,
-        totalShare: share,
-        netBalance: total - share,
-      ),
-      if (group.memberCount > 1)
+
+    final memberNames = <String, String>{
+      _profile.id: _profile.displayName,
+      if (group.memberCount > 1) 'user-2': 'Mei Lin',
+    };
+    final paidByUser = <String, double>{
+      for (final id in memberNames.keys) id: 0.0,
+    };
+    final shareByUser = <String, double>{
+      for (final id in memberNames.keys) id: 0.0,
+    };
+
+    var total = 0.0;
+    var sharedSpending = 0.0;
+    var selfPaySpending = 0.0;
+
+    for (final e in groupExpenses) {
+      final amt = e.groupAmount ?? e.amount;
+      total += amt;
+      final payerId =
+          e.paidByUserId.isNotEmpty ? e.paidByUserId : _profile.id;
+      paidByUser[payerId] = (paidByUser[payerId] ?? 0.0) + amt;
+
+      if (e.splitMode.toUpperCase() == 'SELF') {
+        selfPaySpending += amt;
+        shareByUser[payerId] = (shareByUser[payerId] ?? 0.0) + amt;
+      } else {
+        sharedSpending += amt;
+        if (e.splits.isNotEmpty) {
+          for (final s in e.splits) {
+            shareByUser[s.userId] = (shareByUser[s.userId] ?? 0.0) + s.shareAmount;
+          }
+        } else if (memberNames.isNotEmpty) {
+          final equal = amt / memberNames.length;
+          for (final id in memberNames.keys) {
+            shareByUser[id] = (shareByUser[id] ?? 0.0) + equal;
+          }
+        }
+      }
+    }
+
+    final members = <MemberBalanceDto>[];
+    for (final entry in memberNames.entries) {
+      final paid = double.parse((paidByUser[entry.key] ?? 0.0).toStringAsFixed(2));
+      final share = double.parse((shareByUser[entry.key] ?? 0.0).toStringAsFixed(2));
+      members.add(
         MemberBalanceDto(
-          userId: 'user-2',
-          displayName: 'Mei Lin',
-          totalPaid: 0.0,
+          userId: entry.key,
+          displayName: entry.value,
+          totalPaid: paid,
           totalShare: share,
-          netBalance: -share,
+          netBalance: double.parse((paid - share).toStringAsFixed(2)),
         ),
-    ];
+      );
+    }
+
+    final transfers = <SettlementTransferDto>[];
+    final debtors = members
+        .where((m) => m.netBalance < -0.005)
+        .map((m) => (m.userId, m.displayName, -m.netBalance))
+        .toList();
+    final creditors = members
+        .where((m) => m.netBalance > 0.005)
+        .map((m) => (m.userId, m.displayName, m.netBalance))
+        .toList();
+    if (debtors.isNotEmpty && creditors.isNotEmpty) {
+      var di = 0;
+      var ci = 0;
+      var dRem = debtors[0].$3;
+      var cRem = creditors[0].$3;
+      while (di < debtors.length && ci < creditors.length) {
+        final xfer = dRem < cRem ? dRem : cRem;
+        if (xfer > 0.005) {
+          transfers.add(
+            SettlementTransferDto(
+              fromUserId: debtors[di].$1,
+              fromDisplayName: debtors[di].$2,
+              toUserId: creditors[ci].$1,
+              toDisplayName: creditors[ci].$2,
+              amount: double.parse(xfer.toStringAsFixed(2)),
+            ),
+          );
+        }
+        dRem -= xfer;
+        cRem -= xfer;
+        if (dRem <= 0.005) {
+          di++;
+          if (di < debtors.length) dRem = debtors[di].$3;
+        }
+        if (cRem <= 0.005) {
+          ci++;
+          if (ci < creditors.length) cRem = creditors[ci].$3;
+        }
+      }
+    }
+
     return GroupSettlementDto(
       groupId: groupId,
       currency: group.currency,
-      totalGroupSpending: total,
+      totalGroupSpending: double.parse(total.toStringAsFixed(2)),
+      sharedSpending: double.parse(sharedSpending.toStringAsFixed(2)),
+      selfPaySpending: double.parse(selfPaySpending.toStringAsFixed(2)),
       memberBalances: members,
+      transfers: transfers,
     );
   }
 

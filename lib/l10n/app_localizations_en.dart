@@ -1426,4 +1426,129 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get incomeBadgeLabel => 'Income';
+
+  @override
+  String get splitPayTypeLabel => 'Payment Type';
+
+  @override
+  String get splitModeSharePay => 'Share Pay';
+
+  @override
+  String get splitModeSelfPay => 'Self Pay';
+
+  @override
+  String get splitSelfPayHint =>
+      'Paid solely by you. Other members owe 0, while this still counts in group total.';
+
+  @override
+  String get splitMethodEqual => 'Split Equally';
+
+  @override
+  String get splitMethodCustom => 'Custom Amounts';
+
+  @override
+  String get splitSelectMembersLabel => 'Split Between Members';
+
+  @override
+  String splitEqualPerPerson(String amount, int count, int total) {
+    return '$amount / person · $count of $total members';
+  }
+
+  @override
+  String splitCustomHelper(String currency, String total) {
+    return 'Enter each share in $currency (Total: $total)';
+  }
+
+  @override
+  String get splitCustomSplitEvenly => 'Split evenly';
+
+  @override
+  String splitCustomMatched(String total) {
+    return 'Matched ($total)';
+  }
+
+  @override
+  String splitCustomRemaining(String amount) {
+    return 'Remaining to allocate: $amount';
+  }
+
+  @override
+  String splitCustomOver(String amount) {
+    return 'Over total by: $amount';
+  }
+
+  @override
+  String get splitValidationSelectMember =>
+      'Select at least 1 member to share this expense';
+
+  @override
+  String splitValidationMustMatchTotal(String total) {
+    return 'Custom shares must equal the group total ($total)';
+  }
+
+  @override
+  String get groupDetailSharedSpent => 'Shared Pay';
+
+  @override
+  String get groupDetailSelfSpent => 'Self Pay';
+
+  @override
+  String get groupDetailSuggestedSettlement => 'Suggested Settlement';
+
+  @override
+  String groupDetailTransferLine(String from, String to) {
+    return '$from pays $to';
+  }
+
+  @override
+  String groupExpenseShareCountBadge(int count) {
+    return 'Share · $count';
+  }
+
+  @override
+  String groupExpensePaidBy(String name) {
+    return 'Paid by $name';
+  }
+
+  @override
+  String get txDetailPaymentTypeLabel => 'Split Type';
+
+  @override
+  String get txDetailPaidByLabel => 'Paid By';
+
+  @override
+  String get txDetailSplitBreakdownTitle => 'Member Split Breakdown';
+
+  @override
+  String get txDetailSelfPaySummary =>
+      'Paid 100% by payer · 0 owed by other members';
+
+  @override
+  String get scanReceiptButton => 'Scan Receipt';
+
+  @override
+  String get scanReceiptSheetTitle => 'Scan Receipt';
+
+  @override
+  String get scanReceiptCamera => 'Take Photo (Camera)';
+
+  @override
+  String get scanReceiptGallery => 'Choose from Gallery';
+
+  @override
+  String get scanReceiptScanning => 'Reading receipt...';
+
+  @override
+  String get scanReceiptFilledSnack =>
+      'Receipt scanned — please verify the filled fields';
+
+  @override
+  String get scanReceiptNoMatchSnack =>
+      'Could not detect an amount. Please enter it manually.';
+
+  @override
+  String get scanReceiptFailedSnack => 'Unable to scan receipt right now';
+
+  @override
+  String get scanReceiptCandidatesLabel => 'Detected amounts (tap to switch)';
 }

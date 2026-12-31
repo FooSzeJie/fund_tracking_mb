@@ -19,6 +19,8 @@ import '../widgets/group_editor_sheet.dart';
 
 enum _GroupPeriodMode { day, week, month, customRange }
 
+enum _GroupSplitFilter { all, sharedOnly, selfOnly }
+
 /// Travel / Event Group Detail screen with committed indigo budget header,
 /// custom home-currency FX summary, 6-digit Invitation Number sharing, member
 /// splits, and Activity-style searchable/filterable/paginated group expenses.
@@ -38,6 +40,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
   final _scrollController = ScrollController();
   Set<String> _selectedCategoryIds = {};
   Set<String> _selectedPaymentMethodIds = {};
+  _GroupSplitFilter _splitFilter = _GroupSplitFilter.all;
   _GroupPeriodMode _periodMode = _GroupPeriodMode.day;
   late DateTime _anchorDate;
   late DateTime _rangeStart;
@@ -94,6 +97,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     setState(() {
       _selectedCategoryIds = {};
       _selectedPaymentMethodIds = {};
+      _splitFilter = _GroupSplitFilter.all;
       _periodMode = _GroupPeriodMode.day;
       _anchorDate = anchor;
       _rangeStart = DateTime(anchor.year, anchor.month, 1);
@@ -285,6 +289,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     }
 
     final spent = state.spentForGroup(group);
+    final sharedSpent = state.sharedSpentForGroup(group);
+    final selfPaySpent = state.selfPaySpentForGroup(group);
     final hasBudget = group.budgetAmount > 0;
     final remaining = group.budgetAmount - spent;
     final isOver = hasBudget && remaining < 0;
@@ -302,12 +308,21 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
         _anchorDate.day != defaultAnchor.day;
     final hasActiveFilters = _selectedCategoryIds.isNotEmpty ||
         _selectedPaymentMethodIds.isNotEmpty ||
+        _splitFilter != _GroupSplitFilter.all ||
         isNonDefaultPeriod ||
         query.isNotEmpty;
 
     final filteredExpenses = allGroupExpenses.where((e) {
       final d = DateTime(e.date.year, e.date.month, e.date.day);
       if (d.isBefore(dateBounds.$1) || d.isAfter(dateBounds.$2)) {
+        return false;
+      }
+      if (_splitFilter == _GroupSplitFilter.sharedOnly &&
+          e.splitMode == ExpenseSplitMode.self) {
+        return false;
+      }
+      if (_splitFilter == _GroupSplitFilter.selfOnly &&
+          e.splitMode != ExpenseSplitMode.self) {
         return false;
       }
       if (_selectedCategoryIds.isNotEmpty &&
@@ -677,6 +692,36 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                                     ),
                                   ] else
                                     const SizedBox(height: 6),
+                                  if (group.mode == GroupMode.shared &&
+                                      spent > 0) ...[
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      key: const ValueKey(
+                                        'group_shared_self_breakdown',
+                                      ),
+                                      children: [
+                                        Expanded(
+                                          child: _HeaderStatWell(
+                                            label: l10n.groupDetailSharedSpent,
+                                            value: CurrencyFormatter.format(
+                                              sharedSpent,
+                                              group.currency,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: _HeaderStatWell(
+                                            label: l10n.groupDetailSelfSpent,
+                                            value: CurrencyFormatter.format(
+                                              selfPaySpent,
+                                              group.currency,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                   if (isForeign) ...[
                                     const SizedBox(height: 8),
                                     Container(
@@ -957,6 +1002,83 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                                   if (i < group.members.length - 1)
                                     const Divider(indent: 68),
                                 ],
+                                if (group.transfers.isNotEmpty) ...[
+                                  const Divider(height: 1),
+                                  Container(
+                                    key: const ValueKey(
+                                      'group_suggested_settlements',
+                                    ),
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      10,
+                                      16,
+                                      12,
+                                    ),
+                                    color: palette.ledgerWell
+                                        .withValues(alpha: 0.65),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l10n.groupDetailSuggestedSettlement,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: palette.inkMuted,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        for (final t in group.transfers)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 4,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.swap_horiz_rounded,
+                                                  size: 16,
+                                                  color: palette.travel,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    l10n.groupDetailTransferLine(
+                                                      t.fromDisplayName,
+                                                      t.toDisplayName,
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: theme
+                                                        .textTheme.bodySmall
+                                                        ?.copyWith(
+                                                      color: palette.inkPrimary,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                AmountText(
+                                                  amount: t.amount,
+                                                  currency: group.currency,
+                                                  tone: AmountTone.neutral,
+                                                  style: theme
+                                                      .textTheme.labelMedium
+                                                      ?.copyWith(
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -1178,6 +1300,54 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                                         _pickPaymentMethodFilter(state),
                                   ),
                                 ),
+                                if (group.mode == GroupMode.shared) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: FilterChip(
+                                      key: const ValueKey(
+                                        'group_filter_shared_chip',
+                                      ),
+                                      avatar: const Icon(
+                                        Icons.groups_outlined,
+                                        size: 16,
+                                      ),
+                                      label: Text(l10n.splitModeSharePay),
+                                      selected: _splitFilter ==
+                                          _GroupSplitFilter.sharedOnly,
+                                      onSelected: (selected) {
+                                        setState(() {
+                                          _splitFilter = selected
+                                              ? _GroupSplitFilter.sharedOnly
+                                              : _GroupSplitFilter.all;
+                                          _visibleCount = _pageSize;
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: FilterChip(
+                                      key: const ValueKey(
+                                        'group_filter_self_chip',
+                                      ),
+                                      avatar: const Icon(
+                                        Icons.person_outline_rounded,
+                                        size: 16,
+                                      ),
+                                      label: Text(l10n.splitModeSelfPay),
+                                      selected: _splitFilter ==
+                                          _GroupSplitFilter.selfOnly,
+                                      onSelected: (selected) {
+                                        setState(() {
+                                          _splitFilter = selected
+                                              ? _GroupSplitFilter.selfOnly
+                                              : _GroupSplitFilter.all;
+                                          _visibleCount = _pageSize;
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                ],
                                 if (hasActiveFilters)
                                   TextButton(
                                     onPressed: _resetFilters,
@@ -1388,6 +1558,99 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                                                                 ),
                                                               ),
                                                             ),
+                                                            if (group.mode ==
+                                                                GroupMode
+                                                                    .shared) ...[
+                                                              Builder(
+                                                                builder:
+                                                                    (context) {
+                                                                  final isSelf =
+                                                                      tx.splitMode ==
+                                                                          ExpenseSplitMode
+                                                                              .self;
+                                                                  final badgeText = isSelf
+                                                                      ? l10n
+                                                                          .splitModeSelfPay
+                                                                      : (tx.splits
+                                                                              .isNotEmpty
+                                                                          ? l10n.groupExpenseShareCountBadge(
+                                                                              tx.splits
+                                                                                  .length,
+                                                                            )
+                                                                          : l10n
+                                                                              .splitModeSharePay);
+                                                                  return Container(
+                                                                    padding:
+                                                                        const EdgeInsets
+                                                                            .symmetric(
+                                                                      horizontal:
+                                                                          6,
+                                                                      vertical:
+                                                                          1.5,
+                                                                    ),
+                                                                    decoration:
+                                                                        BoxDecoration(
+                                                                      color: isSelf
+                                                                          ? theme
+                                                                              .colorScheme
+                                                                              .primaryContainer
+                                                                          : palette
+                                                                              .travelSoft,
+                                                                      borderRadius:
+                                                                          BorderRadius
+                                                                              .circular(
+                                                                        5,
+                                                                      ),
+                                                                    ),
+                                                                    child: Text(
+                                                                      badgeText,
+                                                                      maxLines:
+                                                                          1,
+                                                                      overflow:
+                                                                          TextOverflow
+                                                                              .ellipsis,
+                                                                      style: theme
+                                                                          .textTheme
+                                                                          .labelSmall
+                                                                          ?.copyWith(
+                                                                        fontSize:
+                                                                            10.5,
+                                                                        color: isSelf
+                                                                            ? theme
+                                                                                .colorScheme
+                                                                                .onPrimaryContainer
+                                                                            : palette
+                                                                                .travel,
+                                                                        fontWeight:
+                                                                            FontWeight
+                                                                                .w700,
+                                                                      ),
+                                                                    ),
+                                                                  );
+                                                                },
+                                                              ),
+                                                              if (tx
+                                                                  .paidByDisplayName
+                                                                  .isNotEmpty)
+                                                                Text(
+                                                                  l10n.groupExpensePaidBy(
+                                                                    tx.paidByDisplayName,
+                                                                  ),
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style: theme
+                                                                      .textTheme
+                                                                      .labelSmall
+                                                                      ?.copyWith(
+                                                                    fontSize:
+                                                                        10.5,
+                                                                    color: palette
+                                                                        .inkMuted,
+                                                                  ),
+                                                                ),
+                                                            ],
                                                           ],
                                                         ),
                                                       ],

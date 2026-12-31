@@ -310,6 +310,42 @@ class PaymentMethodDto {
   }
 }
 
+class ExpenseSplitDto {
+  const ExpenseSplitDto({
+    required this.id,
+    required this.userId,
+    required this.displayName,
+    required this.shareAmount,
+    required this.isSettled,
+  });
+
+  final String id;
+  final String userId;
+  final String displayName;
+  final double shareAmount;
+  final bool isSettled;
+
+  factory ExpenseSplitDto.fromJson(Map<String, dynamic> json) {
+    return ExpenseSplitDto(
+      id: json['id']?.toString() ?? '',
+      userId: json['userId']?.toString() ?? '',
+      displayName: (json['displayName'] as String? ?? '').trim(),
+      shareAmount: (json['shareAmount'] as num? ?? 0).toDouble(),
+      isSettled: json['isSettled'] as bool? ?? false,
+    );
+  }
+}
+
+class ExpenseSplitInput {
+  const ExpenseSplitInput({
+    required this.userId,
+    required this.shareAmount,
+  });
+
+  final String userId;
+  final double shareAmount;
+}
+
 class ExpenseDto {
   const ExpenseDto({
     required this.id,
@@ -334,6 +370,8 @@ class ExpenseDto {
     required this.expenseDate,
     this.title = '',
     required this.note,
+    this.splitMode = 'SHARED',
+    this.splits = const [],
   });
 
   final String id;
@@ -358,12 +396,15 @@ class ExpenseDto {
   final DateTime expenseDate;
   final String title;
   final String note;
+  final String splitMode;
+  final List<ExpenseSplitDto> splits;
 
   factory ExpenseDto.fromJson(Map<String, dynamic> json) {
     final cat = json['category'] as Map<String, dynamic>? ?? const {};
     final pm = json['paymentMethod'] as Map<String, dynamic>? ?? const {};
     final rawDate = (json['expenseDate'] as String? ?? '').trim();
     final parsedDate = DateTime.tryParse(rawDate) ?? DateTime.now();
+    final rawSplits = json['splits'] as List<dynamic>? ?? const [];
 
     return ExpenseDto(
       id: json['id'].toString(),
@@ -388,6 +429,11 @@ class ExpenseDto {
       expenseDate: DateTime(parsedDate.year, parsedDate.month, parsedDate.day),
       title: (json['title'] as String? ?? '').trim(),
       note: (json['note'] as String?) ?? '',
+      splitMode: (json['splitMode'] as String? ?? 'SHARED').toUpperCase(),
+      splits: rawSplits
+          .whereType<Map<String, dynamic>>()
+          .map(ExpenseSplitDto.fromJson)
+          .toList(),
     );
   }
 }
@@ -525,28 +571,72 @@ class MemberBalanceDto {
   }
 }
 
+class SettlementTransferDto {
+  const SettlementTransferDto({
+    required this.fromUserId,
+    required this.fromDisplayName,
+    required this.toUserId,
+    required this.toDisplayName,
+    required this.amount,
+  });
+
+  final String fromUserId;
+  final String fromDisplayName;
+  final String toUserId;
+  final String toDisplayName;
+  final double amount;
+
+  factory SettlementTransferDto.fromJson(Map<String, dynamic> json) {
+    return SettlementTransferDto(
+      fromUserId: json['fromUserId']?.toString() ?? '',
+      fromDisplayName: (json['fromDisplayName'] as String? ?? '').trim(),
+      toUserId: json['toUserId']?.toString() ?? '',
+      toDisplayName: (json['toDisplayName'] as String? ?? '').trim(),
+      amount: (json['amount'] as num? ?? 0).toDouble(),
+    );
+  }
+}
+
 class GroupSettlementDto {
   const GroupSettlementDto({
     required this.groupId,
     required this.currency,
     required this.totalGroupSpending,
+    this.sharedSpending = 0.0,
+    this.selfPaySpending = 0.0,
     required this.memberBalances,
+    this.transfers = const [],
   });
 
   final String groupId;
   final String currency;
   final double totalGroupSpending;
+  final double sharedSpending;
+  final double selfPaySpending;
   final List<MemberBalanceDto> memberBalances;
+  final List<SettlementTransferDto> transfers;
 
   factory GroupSettlementDto.fromJson(Map<String, dynamic> json) {
     final balances = json['memberBalances'] as List<dynamic>? ?? const [];
+    final transfers = json['transfers'] as List<dynamic>? ?? const [];
+    final total = (json['totalGroupSpending'] as num? ?? 0).toDouble();
+    final selfPay = (json['selfPaySpending'] as num? ?? 0).toDouble();
+    final shared = json['sharedSpending'] != null
+        ? (json['sharedSpending'] as num).toDouble()
+        : (total - selfPay);
     return GroupSettlementDto(
       groupId: json['groupId']?.toString() ?? '',
       currency: (json['currency'] as String? ?? 'MYR').toUpperCase(),
-      totalGroupSpending: (json['totalGroupSpending'] as num? ?? 0).toDouble(),
+      totalGroupSpending: total,
+      sharedSpending: shared,
+      selfPaySpending: selfPay,
       memberBalances: balances
           .whereType<Map<String, dynamic>>()
           .map(MemberBalanceDto.fromJson)
+          .toList(),
+      transfers: transfers
+          .whereType<Map<String, dynamic>>()
+          .map(SettlementTransferDto.fromJson)
           .toList(),
     );
   }
@@ -811,6 +901,8 @@ abstract class FinanceApiClient {
     required DateTime expenseDate,
     String title = '',
     required String note,
+    String? splitMode,
+    List<ExpenseSplitInput>? splits,
   });
 
   Future<ExpenseDto> updateExpense({
@@ -825,6 +917,8 @@ abstract class FinanceApiClient {
     required DateTime expenseDate,
     String title = '',
     required String note,
+    String? splitMode,
+    List<ExpenseSplitInput>? splits,
   });
 
   Future<void> deleteExpense(String id);
@@ -1303,6 +1397,8 @@ class DioFinanceApiClient implements FinanceApiClient {
     required DateTime expenseDate,
     String title = '',
     required String note,
+    String? splitMode,
+    List<ExpenseSplitInput>? splits,
   }) =>
       _guard(() async {
         final trimmedTitle = title.trim();
@@ -1320,6 +1416,20 @@ class DioFinanceApiClient implements FinanceApiClient {
             'expenseDate': _formatDate(expenseDate),
             if (trimmedTitle.isNotEmpty) 'title': trimmedTitle,
             if (trimmedNote.isNotEmpty) 'note': trimmedNote,
+            if (usageMode == 'GROUP' && splitMode != null)
+              'splitMode': splitMode.toUpperCase(),
+            if (usageMode == 'GROUP' &&
+                splitMode?.toUpperCase() != 'SELF' &&
+                splits != null &&
+                splits.isNotEmpty)
+              'splits': splits
+                  .map(
+                    (s) => {
+                      'userId': s.userId,
+                      'shareAmount': _roundMoney(s.shareAmount),
+                    },
+                  )
+                  .toList(),
           },
         );
         return ExpenseDto.fromJson(res.data!);
@@ -1338,6 +1448,8 @@ class DioFinanceApiClient implements FinanceApiClient {
     required DateTime expenseDate,
     String title = '',
     required String note,
+    String? splitMode,
+    List<ExpenseSplitInput>? splits,
   }) =>
       _guard(() async {
         final trimmedTitle = title.trim();
@@ -1355,6 +1467,20 @@ class DioFinanceApiClient implements FinanceApiClient {
             'expenseDate': _formatDate(expenseDate),
             'title': trimmedTitle.isNotEmpty ? trimmedTitle : null,
             'note': trimmedNote.isNotEmpty ? trimmedNote : null,
+            if (usageMode == 'GROUP' && splitMode != null)
+              'splitMode': splitMode.toUpperCase(),
+            if (usageMode == 'GROUP' &&
+                splitMode?.toUpperCase() != 'SELF' &&
+                splits != null &&
+                splits.isNotEmpty)
+              'splits': splits
+                  .map(
+                    (s) => {
+                      'userId': s.userId,
+                      'shareAmount': _roundMoney(s.shareAmount),
+                    },
+                  )
+                  .toList(),
           },
         );
         return ExpenseDto.fromJson(res.data!);
