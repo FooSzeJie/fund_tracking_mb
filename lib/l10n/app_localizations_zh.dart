@@ -1494,4 +1494,121 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scanReceiptCandidatesLabel => '识别到的金额（点击切换）';
+
+  @override
+  String get groupSplitSettledBadge => '已结清';
+
+  @override
+  String get groupSplitMarkSettled => '标记已付';
+
+  @override
+  String get groupSplitMarkUnsettled => '撤销';
+
+  @override
+  String get groupSplitSettledSnack => '分摊结算状态已更新';
+
+  @override
+  String get groupLeaveAction => '退出群组';
+
+  @override
+  String groupLeaveConfirmTitle(String name) {
+    return '退出“$name”？';
+  }
+
+  @override
+  String get groupLeaveConfirmBody => '退出后将无法查看该共享群组及其支出，之后仍可通过邀请码重新加入。';
+
+  @override
+  String get groupLeftSnack => '已退出群组';
+
+  @override
+  String groupRemoveMemberTooltip(String name) {
+    return '移除 $name';
+  }
+
+  @override
+  String groupRemoveMemberConfirmTitle(String name) {
+    return '移除成员 $name？';
+  }
+
+  @override
+  String get groupRemoveMemberConfirmBody => '确定将该成员移出共享群组吗？已有支出记录将会保留。';
+
+  @override
+  String get groupMemberRemovedSnack => '已移除成员';
+
+  @override
+  String get groupFilterByPayer => '付款人';
+
+  @override
+  String get groupFilterSelectPayerTitle => '按付款人筛选';
+
+  @override
+  String get groupFilterSearchPayerHint => '搜索成员名称...';
+
+  @override
+  String get homeSixMonthTrendTitle => '近 6 个月趋势';
+
+  @override
+  String get homeTrendRevenueLegend => '收入';
+
+  @override
+  String get homeTrendSpendingLegend => '支出';
+
+  @override
+  String get homeTrendTapHint => '点击月份查看';
+
+  @override
+  String get exportCsvTooltip => '导出 CSV';
+
+  @override
+  String get exportCsvAction => '导出 CSV';
+
+  @override
+  String get exportCsvEmptySnack => '当前筛选条件下没有可导出的记录';
+
+  @override
+  String get exportCsvSuccessSnack => 'CSV 已生成，可分享保存';
+
+  @override
+  String get exportCsvFailedSnack => '暂时无法导出 CSV';
+
+  @override
+  String get profileEditNameTooltip => '修改昵称';
+
+  @override
+  String get profileEditNameTitle => '修改显示名称';
+
+  @override
+  String get profileDisplayNameUpdatedSnack => '显示名称已更新';
+
+  @override
+  String get profileSecuritySection => '账户与安全';
+
+  @override
+  String get profileChangePassword => '修改密码';
+
+  @override
+  String get profileChangePasswordSubtitle => '更新您的登录密码';
+
+  @override
+  String get changePasswordTitle => '修改密码';
+
+  @override
+  String get changePasswordCurrentLabel => '当前密码';
+
+  @override
+  String get changePasswordNewLabel => '新密码';
+
+  @override
+  String get changePasswordConfirmLabel => '确认新密码';
+
+  @override
+  String get changePasswordMinLengthError => '密码至少需要 8 位字符';
+
+  @override
+  String get changePasswordMismatchError => '两次输入的新密码不一致';
+
+  @override
+  String get changePasswordSuccessSnack => '密码已更新';
 }

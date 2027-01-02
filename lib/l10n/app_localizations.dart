@@ -2782,6 +2782,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Detected amounts (tap to switch)'**
   String get scanReceiptCandidatesLabel;
+
+  /// No description provided for @groupSplitSettledBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Settled'**
+  String get groupSplitSettledBadge;
+
+  /// No description provided for @groupSplitMarkSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Paid'**
+  String get groupSplitMarkSettled;
+
+  /// No description provided for @groupSplitMarkUnsettled.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get groupSplitMarkUnsettled;
+
+  /// No description provided for @groupSplitSettledSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Split settlement updated'**
+  String get groupSplitSettledSnack;
+
+  /// No description provided for @groupLeaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave Group'**
+  String get groupLeaveAction;
+
+  /// No description provided for @groupLeaveConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave \"{name}\"?'**
+  String groupLeaveConfirmTitle(String name);
+
+  /// No description provided for @groupLeaveConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You will no longer see this shared group or its expenses. You can rejoin later using the invitation number.'**
+  String get groupLeaveConfirmBody;
+
+  /// No description provided for @groupLeftSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Left group'**
+  String get groupLeftSnack;
+
+  /// No description provided for @groupRemoveMemberTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String groupRemoveMemberTooltip(String name);
+
+  /// No description provided for @groupRemoveMemberConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String groupRemoveMemberConfirmTitle(String name);
+
+  /// No description provided for @groupRemoveMemberConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this member from the shared group? Existing expense history will remain intact.'**
+  String get groupRemoveMemberConfirmBody;
+
+  /// No description provided for @groupMemberRemovedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Member removed'**
+  String get groupMemberRemovedSnack;
+
+  /// No description provided for @groupFilterByPayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid By'**
+  String get groupFilterByPayer;
+
+  /// No description provided for @groupFilterSelectPayerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by Payer'**
+  String get groupFilterSelectPayerTitle;
+
+  /// No description provided for @groupFilterSearchPayerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search member name...'**
+  String get groupFilterSearchPayerHint;
+
+  /// No description provided for @homeSixMonthTrendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'6-Month Trend'**
+  String get homeSixMonthTrendTitle;
+
+  /// No description provided for @homeTrendRevenueLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Revenue'**
+  String get homeTrendRevenueLegend;
+
+  /// No description provided for @homeTrendSpendingLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending'**
+  String get homeTrendSpendingLegend;
+
+  /// No description provided for @homeTrendTapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a month to view'**
+  String get homeTrendTapHint;
+
+  /// No description provided for @exportCsvTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV'**
+  String get exportCsvTooltip;
+
+  /// No description provided for @exportCsvAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV'**
+  String get exportCsvAction;
+
+  /// No description provided for @exportCsvEmptySnack.
+  ///
+  /// In en, this message translates to:
+  /// **'No records to export in this view'**
+  String get exportCsvEmptySnack;
+
+  /// No description provided for @exportCsvSuccessSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV ready to share'**
+  String get exportCsvSuccessSnack;
+
+  /// No description provided for @exportCsvFailedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to export CSV right now'**
+  String get exportCsvFailedSnack;
+
+  /// No description provided for @profileEditNameTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit display name'**
+  String get profileEditNameTooltip;
+
+  /// No description provided for @profileEditNameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Display Name'**
+  String get profileEditNameTitle;
+
+  /// No description provided for @profileDisplayNameUpdatedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name updated'**
+  String get profileDisplayNameUpdatedSnack;
+
+  /// No description provided for @profileSecuritySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Account & Security'**
+  String get profileSecuritySection;
+
+  /// No description provided for @profileChangePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get profileChangePassword;
+
+  /// No description provided for @profileChangePasswordSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update your account sign-in password'**
+  String get profileChangePasswordSubtitle;
+
+  /// No description provided for @changePasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get changePasswordTitle;
+
+  /// No description provided for @changePasswordCurrentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Password'**
+  String get changePasswordCurrentLabel;
+
+  /// No description provided for @changePasswordNewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get changePasswordNewLabel;
+
+  /// No description provided for @changePasswordConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm New Password'**
+  String get changePasswordConfirmLabel;
+
+  /// No description provided for @changePasswordMinLengthError.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 8 characters'**
+  String get changePasswordMinLengthError;
+
+  /// No description provided for @changePasswordMismatchError.
+  ///
+  /// In en, this message translates to:
+  /// **'New passwords do not match'**
+  String get changePasswordMismatchError;
+
+  /// No description provided for @changePasswordSuccessSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Password updated successfully'**
+  String get changePasswordSuccessSnack;
 }
 
 class _AppLocalizationsDelegate

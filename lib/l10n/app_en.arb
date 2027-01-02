@@ -938,5 +938,63 @@
   "scanReceiptFilledSnack": "Receipt scanned — please verify the filled fields",
   "scanReceiptNoMatchSnack": "Could not detect an amount. Please enter it manually.",
   "scanReceiptFailedSnack": "Unable to scan receipt right now",
-  "scanReceiptCandidatesLabel": "Detected amounts (tap to switch)"
+  "scanReceiptCandidatesLabel": "Detected amounts (tap to switch)",
+  "groupSplitSettledBadge": "Settled",
+  "groupSplitMarkSettled": "Mark Paid",
+  "groupSplitMarkUnsettled": "Undo",
+  "groupSplitSettledSnack": "Split settlement updated",
+  "groupLeaveAction": "Leave Group",
+  "groupLeaveConfirmTitle": "Leave \"{name}\"?",
+  "@groupLeaveConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupLeaveConfirmBody": "You will no longer see this shared group or its expenses. You can rejoin later using the invitation number.",
+  "groupLeftSnack": "Left group",
+  "groupRemoveMemberTooltip": "Remove {name}",
+  "@groupRemoveMemberTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupRemoveMemberConfirmTitle": "Remove {name}?",
+  "@groupRemoveMemberConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupRemoveMemberConfirmBody": "Remove this member from the shared group? Existing expense history will remain intact.",
+  "groupMemberRemovedSnack": "Member removed",
+  "groupFilterByPayer": "Paid By",
+  "groupFilterSelectPayerTitle": "Filter by Payer",
+  "groupFilterSearchPayerHint": "Search member name...",
+  "homeSixMonthTrendTitle": "6-Month Trend",
+  "homeTrendRevenueLegend": "Revenue",
+  "homeTrendSpendingLegend": "Spending",
+  "homeTrendTapHint": "Tap a month to view",
+  "exportCsvTooltip": "Export CSV",
+  "exportCsvAction": "Export CSV",
+  "exportCsvEmptySnack": "No records to export in this view",
+  "exportCsvSuccessSnack": "CSV ready to share",
+  "exportCsvFailedSnack": "Unable to export CSV right now",
+  "profileEditNameTooltip": "Edit display name",
+  "profileEditNameTitle": "Edit Display Name",
+  "profileDisplayNameUpdatedSnack": "Display name updated",
+  "profileSecuritySection": "Account & Security",
+  "profileChangePassword": "Change Password",
+  "profileChangePasswordSubtitle": "Update your account sign-in password",
+  "changePasswordTitle": "Change Password",
+  "changePasswordCurrentLabel": "Current Password",
+  "changePasswordNewLabel": "New Password",
+  "changePasswordConfirmLabel": "Confirm New Password",
+  "changePasswordMinLengthError": "Password must be at least 8 characters",
+  "changePasswordMismatchError": "New passwords do not match",
+  "changePasswordSuccessSnack": "Password updated successfully"
 }
