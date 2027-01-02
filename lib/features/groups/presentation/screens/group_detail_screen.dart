@@ -6,6 +6,7 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/csv_exporter.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/amount_text.dart';
 import '../../../../core/widgets/app_alert.dart';
@@ -41,6 +42,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
   Set<String> _selectedCategoryIds = {};
   Set<String> _selectedPaymentMethodIds = {};
   _GroupSplitFilter _splitFilter = _GroupSplitFilter.all;
+  String? _selectedPayerUserId;
   _GroupPeriodMode _periodMode = _GroupPeriodMode.day;
   late DateTime _anchorDate;
   late DateTime _rangeStart;
@@ -98,6 +100,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
       _selectedCategoryIds = {};
       _selectedPaymentMethodIds = {};
       _splitFilter = _GroupSplitFilter.all;
+      _selectedPayerUserId = null;
       _periodMode = _GroupPeriodMode.day;
       _anchorDate = anchor;
       _rangeStart = DateTime(anchor.year, anchor.month, 1);
@@ -268,6 +271,128 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     }
   }
 
+  Future<void> _pickPayerFilter(TravelGroup group) async {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final options = [
+      SearchableOption<String>(
+        value: '__clear__',
+        label: l10n.txFilterTypeAll,
+        searchTerms: 'all ${l10n.txFilterTypeAll}',
+        icon: Icons.people_outline_rounded,
+        iconColor: theme.colorScheme.onPrimaryContainer,
+        iconBackground: theme.colorScheme.primaryContainer,
+      ),
+      for (final m in group.members)
+        if (m.userId.isNotEmpty)
+          SearchableOption<String>(
+            value: m.userId,
+            label: m.name,
+            searchTerms: m.name,
+            icon: Icons.person_outline_rounded,
+            iconColor: theme.colorScheme.onPrimaryContainer,
+            iconBackground: theme.colorScheme.primaryContainer,
+          ),
+    ];
+    final picked = await showSearchableOptionSheet<String>(
+      context,
+      title: l10n.groupFilterSelectPayerTitle,
+      searchHint: l10n.groupFilterSearchPayerHint,
+      selectedValue: _selectedPayerUserId ?? '__clear__',
+      options: options,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedPayerUserId =
+            picked.value == '__clear__' ? null : picked.value;
+        _visibleCount = _pageSize;
+      });
+    }
+  }
+
+  Future<void> _confirmLeaveGroup(TravelGroup group) async {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.groupLeaveConfirmTitle(group.name)),
+        content: Text(l10n.groupLeaveConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.actionDestructive,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(l10n.groupLeaveAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(financeUiProvider.notifier).leaveGroup(group.id);
+      if (!mounted) return;
+      AppAlert.success(context, l10n.groupLeftSnack);
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/groups');
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      AppAlert.error(context, e.message);
+    }
+  }
+
+  Future<void> _confirmRemoveMember(
+    TravelGroup group,
+    GroupMemberSplit member,
+  ) async {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.groupRemoveMemberConfirmTitle(member.name)),
+        content: Text(l10n.groupRemoveMemberConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.actionDestructive,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(financeUiProvider.notifier).removeGroupMember(
+            groupId: group.id,
+            userId: member.userId,
+          );
+      if (!mounted) return;
+      AppAlert.success(context, l10n.groupMemberRemovedSnack);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      AppAlert.error(context, e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(financeUiProvider);
@@ -309,6 +434,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     final hasActiveFilters = _selectedCategoryIds.isNotEmpty ||
         _selectedPaymentMethodIds.isNotEmpty ||
         _splitFilter != _GroupSplitFilter.all ||
+        _selectedPayerUserId != null ||
         isNonDefaultPeriod ||
         query.isNotEmpty;
 
@@ -323,6 +449,10 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
       }
       if (_splitFilter == _GroupSplitFilter.selfOnly &&
           e.splitMode != ExpenseSplitMode.self) {
+        return false;
+      }
+      if (_selectedPayerUserId != null &&
+          e.paidByUserId != _selectedPayerUserId) {
         return false;
       }
       if (_selectedCategoryIds.isNotEmpty &&
@@ -477,41 +607,91 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                                     ),
                                   ),
                                 ),
-                                if (group.isOwner)
-                                  PopupMenuButton<String>(
-                                    tooltip: l10n
-                                        .groupsMoreOptionsTooltip(group.name),
-                                    icon: Icon(
-                                      Icons.more_vert_rounded,
-                                      color: palette.headerOnSurface,
-                                    ),
-                                    onSelected: (action) async {
-                                      void leaveAfterDelete() {
-                                        if (!context.mounted) return;
-                                        if (context.canPop()) {
-                                          context.pop();
-                                        } else {
-                                          context.go('/groups');
-                                        }
+                                PopupMenuButton<String>(
+                                  key: const ValueKey('group_detail_more_menu'),
+                                  tooltip: l10n
+                                      .groupsMoreOptionsTooltip(group.name),
+                                  icon: Icon(
+                                    Icons.more_vert_rounded,
+                                    color: palette.headerOnSurface,
+                                  ),
+                                  onSelected: (action) async {
+                                    void leaveAfterDelete() {
+                                      if (!context.mounted) return;
+                                      if (context.canPop()) {
+                                        context.pop();
+                                      } else {
+                                        context.go('/groups');
                                       }
+                                    }
 
-                                      if (action == 'edit') {
-                                        await showGroupEditorSheet(
+                                    if (action == 'export_csv') {
+                                      if (allGroupExpenses.isEmpty) {
+                                        AppAlert.info(
                                           context,
-                                          existing: group,
-                                          onDeleted: leaveAfterDelete,
+                                          l10n.exportCsvEmptySnack,
                                         );
-                                      } else if (action == 'delete') {
-                                        final deleted =
-                                            await confirmAndDeleteGroup(
-                                          context,
-                                          ref,
-                                          group,
-                                        );
-                                        if (deleted) leaveAfterDelete();
+                                        return;
                                       }
-                                    },
-                                    itemBuilder: (context) => [
+                                      final csv =
+                                          CsvExporter.buildGroupExpensesCsv(
+                                        group: group,
+                                        expenses: allGroupExpenses,
+                                        state: state,
+                                      );
+                                      final ok = await ref
+                                          .read(csvShareServiceProvider)
+                                          .shareCsv(
+                                            fileName:
+                                                'group_${group.name}.csv',
+                                            content: csv,
+                                            subject: group.name,
+                                          );
+                                      if (!context.mounted) return;
+                                      if (ok) {
+                                        AppAlert.success(
+                                          context,
+                                          l10n.exportCsvSuccessSnack,
+                                        );
+                                      } else {
+                                        AppAlert.error(
+                                          context,
+                                          l10n.exportCsvFailedSnack,
+                                        );
+                                      }
+                                    } else if (action == 'edit') {
+                                      await showGroupEditorSheet(
+                                        context,
+                                        existing: group,
+                                        onDeleted: leaveAfterDelete,
+                                      );
+                                    } else if (action == 'leave') {
+                                      await _confirmLeaveGroup(group);
+                                    } else if (action == 'delete') {
+                                      final deleted =
+                                          await confirmAndDeleteGroup(
+                                        context,
+                                        ref,
+                                        group,
+                                      );
+                                      if (deleted) leaveAfterDelete();
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    PopupMenuItem<String>(
+                                      value: 'export_csv',
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.file_download_outlined,
+                                            size: 18,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Text(l10n.exportCsvAction),
+                                        ],
+                                      ),
+                                    ),
+                                    if (group.isOwner)
                                       PopupMenuItem<String>(
                                         value: 'edit',
                                         child: Row(
@@ -525,6 +705,29 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                                           ],
                                         ),
                                       ),
+                                    if (!group.isOwner &&
+                                        group.mode == GroupMode.shared)
+                                      PopupMenuItem<String>(
+                                        value: 'leave',
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.logout_rounded,
+                                              size: 18,
+                                              color: palette.expense,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Text(
+                                              l10n.groupLeaveAction,
+                                              style: TextStyle(
+                                                color: palette.expense,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    if (group.isOwner)
                                       PopupMenuItem<String>(
                                         value: 'delete',
                                         child: Row(
@@ -545,8 +748,8 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                                           ],
                                         ),
                                       ),
-                                    ],
-                                  ),
+                                  ],
+                                ),
                               ],
                             ),
                             Padding(
@@ -965,35 +1168,65 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                                             ),
                                           ),
                                         ),
-                                        trailing: Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.end,
+                                        trailing: Row(
+                                          mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Text(
-                                              isOwed
-                                                  ? l10n.groupDetailGetsBack
-                                                  : l10n.groupDetailOwes,
-                                              style: theme.textTheme.labelSmall
-                                                  ?.copyWith(
-                                                color: isOwed
-                                                    ? palette.savings
-                                                    : palette.expense,
-                                                fontWeight: FontWeight.w700,
-                                              ),
+                                            Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.end,
+                                              children: [
+                                                Text(
+                                                  isOwed
+                                                      ? l10n.groupDetailGetsBack
+                                                      : l10n.groupDetailOwes,
+                                                  style: theme
+                                                      .textTheme.labelSmall
+                                                      ?.copyWith(
+                                                    color: isOwed
+                                                        ? palette.savings
+                                                        : palette.expense,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                AmountText(
+                                                  amount: m.netBalance.abs(),
+                                                  currency: group.currency,
+                                                  tone: isOwed
+                                                      ? AmountTone.savings
+                                                      : AmountTone.expense,
+                                                  style: theme
+                                                      .textTheme.bodyMedium
+                                                      ?.copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            AmountText(
-                                              amount: m.netBalance.abs(),
-                                              currency: group.currency,
-                                              tone: isOwed
-                                                  ? AmountTone.savings
-                                                  : AmountTone.expense,
-                                              style: theme.textTheme.bodyMedium
-                                                  ?.copyWith(
-                                                fontWeight: FontWeight.w700,
+                                            if (group.isOwner &&
+                                                m.userId.isNotEmpty &&
+                                                m.userId != state.userId)
+                                              IconButton(
+                                                key: ValueKey(
+                                                  'group_remove_member_${m.userId}',
+                                                ),
+                                                tooltip: l10n
+                                                    .groupRemoveMemberTooltip(
+                                                  m.name,
+                                                ),
+                                                icon: Icon(
+                                                  Icons
+                                                      .person_remove_outlined,
+                                                  size: 18,
+                                                  color: palette.inkMuted,
+                                                ),
+                                                onPressed: () =>
+                                                    _confirmRemoveMember(
+                                                  group,
+                                                  m,
+                                                ),
                                               ),
-                                            ),
                                           ],
                                         ),
                                       );
@@ -1347,6 +1580,38 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                                       },
                                     ),
                                   ),
+                                  if (group.members.length > 1)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: Builder(
+                                        builder: (context) {
+                                          final selectedPayer = group.members
+                                              .where(
+                                                (m) =>
+                                                    m.userId ==
+                                                    _selectedPayerUserId,
+                                              )
+                                              .firstOrNull;
+                                          return FilterChip(
+                                            key: const ValueKey(
+                                              'group_filter_payer_chip',
+                                            ),
+                                            avatar: const Icon(
+                                              Icons.badge_outlined,
+                                              size: 16,
+                                            ),
+                                            label: Text(
+                                              selectedPayer?.name ??
+                                                  l10n.groupFilterByPayer,
+                                            ),
+                                            selected:
+                                                _selectedPayerUserId != null,
+                                            onSelected: (_) =>
+                                                _pickPayerFilter(group),
+                                          );
+                                        },
+                                      ),
+                                    ),
                                 ],
                                 if (hasActiveFilters)
                                   TextButton(
