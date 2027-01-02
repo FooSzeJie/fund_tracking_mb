@@ -122,6 +122,39 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "shareCsvFile" -> {
+                    val rawName = call.argument<String>("fileName") ?: "export.csv"
+                    val content = call.argument<String>("content") ?: ""
+                    val subject = call.argument<String>("subject") ?: rawName
+                    try {
+                        val safeName = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                            .let { if (it.endsWith(".csv", ignoreCase = true)) it else "$it.csv" }
+                        val exportDir = File(cacheDir, "exports")
+                        if (!exportDir.exists()) exportDir.mkdirs()
+                        val csvFile = File(exportDir, safeName)
+                        // Write UTF-8 with BOM so Excel opens Chinese characters cleanly.
+                        csvFile.writeText("\uFEFF$content", Charsets.UTF_8)
+
+                        val fileUri = FileProvider.getUriForFile(
+                            this,
+                            "$packageName.fileprovider",
+                            csvFile,
+                        )
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/csv"
+                            putExtra(Intent.EXTRA_STREAM, fileUri)
+                            putExtra(Intent.EXTRA_SUBJECT, subject)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val chooser = Intent.createChooser(shareIntent, subject)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(chooser)
+                        result.success(csvFile.absolutePath)
+                    } catch (e: Exception) {
+                        result.error("SHARE_CSV_ERROR", e.message, null)
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
