@@ -1,0 +1,12 @@
+# Copy this file to android/key.properties (gitignored) to sign release APKs
+# with your own production keystore instead of the debug key.
+#
+# Generate a keystore once with:
+#   keytool -genkey -v -keystore android/app/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+#
+# Note: Switching from debug signing to a new keystore requires a one-time
+# uninstall/reinstall on existing test phones.
+storePassword=YOUR_STORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=upload
+storeFile=upload-keystore.jks

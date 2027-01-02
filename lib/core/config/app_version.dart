@@ -12,8 +12,8 @@ import 'app_env.dart';
 class AppVersionInfo {
   const AppVersionInfo._();
 
-  static const String version = '1.0.1';
-  static const int buildNumber = 2;
+  static const String version = '1.0.6';
+  static const int buildNumber = 8;
 }
 
 /// Public GitHub repository hosting Android release APKs under GitHub Releases.
