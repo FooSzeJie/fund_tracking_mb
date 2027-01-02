@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/state/finance_ui_provider.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/csv_exporter.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/amount_text.dart';
+import '../../../../core/widgets/app_alert.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/searchable_option_picker.dart';
 import '../../../incomes/presentation/widgets/income_editor_sheet.dart';
@@ -383,7 +385,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         actions: [
           if (filteredEntries.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(right: 16),
+              padding: const EdgeInsets.only(right: 4),
               child: Center(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -421,6 +423,35 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ),
               ),
             ),
+          IconButton(
+            key: const ValueKey('activity_export_csv_btn'),
+            tooltip: l10n.exportCsvTooltip,
+            icon: const Icon(Icons.file_download_outlined, size: 21),
+            onPressed: () async {
+              if (filteredEntries.isEmpty) {
+                AppAlert.info(context, l10n.exportCsvEmptySnack);
+                return;
+              }
+              final csv = CsvExporter.buildDailyActivityCsv(
+                expenses: filteredExpenses,
+                incomes: filteredIncomes,
+                state: state,
+              );
+              final label =
+                  'daily_activity_${dateBounds.$1.year}_${dateBounds.$1.month.toString().padLeft(2, '0')}_${dateBounds.$1.day.toString().padLeft(2, '0')}.csv';
+              final ok = await ref.read(csvShareServiceProvider).shareCsv(
+                    fileName: label,
+                    content: csv,
+                    subject: l10n.txTitle,
+                  );
+              if (!context.mounted) return;
+              if (ok) {
+                AppAlert.success(context, l10n.exportCsvSuccessSnack);
+              } else {
+                AppAlert.error(context, l10n.exportCsvFailedSnack);
+              }
+            },
+          ),
         ],
       ),
       body: Center(

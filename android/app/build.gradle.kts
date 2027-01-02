@@ -1,8 +1,20 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+val hasReleaseKeystore =
+    keystorePropertiesFile.exists() &&
+        !keystoreProperties.getProperty("storeFile").isNullOrBlank()
 
 android {
     namespace = "com.example.personal_finance_tracking_mobile"
@@ -29,11 +41,25 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Uses android/key.properties when present; falls back to debug key for local dev builds.
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -52,8 +78,13 @@ flutter {
     source = "../.."
 }
 
-// Automatically export a human-friendly named APK alongside Flutter's default
-// app-debug.apk / app-release.apk without breaking Flutter CLI output lookup.
+dependencies {
+    // Bundles Chinese + Latin on-device OCR together for English, Malay, and Chinese receipts.
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+}
+
+// Automatically export human-friendly named APKs (both universal and --split-per-abi)
+// alongside Flutter's default outputs without breaking Flutter CLI lookup.
 // Override anytime with: -PapkChannel=beta -PapkVersion=0.0.1
 tasks.configureEach {
     if (name == "assembleDebug" || name == "assembleRelease") {
@@ -64,21 +95,31 @@ tasks.configureEach {
         val apkVersion = (project.findProperty("apkVersion") as String?)?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?: (android.defaultConfig.versionName ?: "1.0.0")
-        val srcApkName = if (isDebugTask) "app-debug.apk" else "app-release.apk"
         val srcVariantDir = if (isDebugTask) "debug" else "release"
-        val targetFileName = "personal_finance_tracking_${channel}_v${apkVersion}.apk"
+        val abiSuffixes = listOf("", "arm64-v8a", "armeabi-v7a", "x86_64")
 
         doLast {
             val flutterApkDir = rootProject.layout.buildDirectory.dir("../build/app/outputs/flutter-apk").get().asFile
-            val freshApk = layout.buildDirectory.file("outputs/apk/$srcVariantDir/$srcApkName").get().asFile
-            val fallbackApk = File(flutterApkDir, srcApkName)
-            val sourceFile = if (freshApk.exists()) freshApk else fallbackApk
+            flutterApkDir.mkdirs()
 
-            if (sourceFile.exists()) {
-                flutterApkDir.mkdirs()
-                val destFile = File(flutterApkDir, targetFileName)
-                sourceFile.copyTo(destFile, overwrite = true)
-                println("Exported named APK: ${destFile.absolutePath}")
+            for (abi in abiSuffixes) {
+                val srcApkName = if (abi.isEmpty()) {
+                    "app-$srcVariantDir.apk"
+                } else {
+                    "app-$abi-$srcVariantDir.apk"
+                }
+                val targetFileName = if (abi.isEmpty()) {
+                    "personal_finance_tracking_${channel}_v${apkVersion}.apk"
+                } else {
+                    "personal_finance_tracking_${channel}_v${apkVersion}-${abi}.apk"
+                }
+                val freshApk = layout.buildDirectory.file("outputs/apk/$srcVariantDir/$srcApkName").get().asFile
+
+                if (freshApk.exists()) {
+                    val destFile = File(flutterApkDir, targetFileName)
+                    freshApk.copyTo(destFile, overwrite = true)
+                    println("Exported named APK: ${destFile.absolutePath}")
+                }
             }
         }
     }

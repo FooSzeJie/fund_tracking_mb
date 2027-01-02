@@ -131,6 +131,29 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _showEditDisplayNameSheet(
+    BuildContext context,
+    FinanceUiState state,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _EditDisplayNameSheet(initialName: state.userName),
+    );
+  }
+
+  Future<void> _showChangePasswordSheet(BuildContext context) {
+    return showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _ChangePasswordSheet(),
+    );
+  }
+
   Future<void> _showUpdateAvailableDialog(
     BuildContext context,
     WidgetRef ref,
@@ -288,6 +311,17 @@ class SettingsScreen extends ConsumerWidget {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('profile_edit_name_btn'),
+                      tooltip: l10n.profileEditNameTooltip,
+                      onPressed: () =>
+                          _showEditDisplayNameSheet(context, state),
+                      icon: Icon(
+                        Icons.edit_outlined,
+                        size: 19,
+                        color: palette.headerOnSurface,
                       ),
                     ),
                     Container(
@@ -650,6 +684,36 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              // Account & Security Section
+              SectionHeader(title: l10n.profileSecuritySection),
+              const SizedBox(height: 10),
+              Card(
+                child: ListTile(
+                  key: const ValueKey('settings_change_password_tile'),
+                  onTap: () => _showChangePasswordSheet(context),
+                  leading: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.lock_outline_rounded,
+                      size: 19,
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                  title: Text(
+                    l10n.profileChangePassword,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(l10n.profileChangePasswordSubtitle),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                 ),
               ),
               const SizedBox(height: 22),
@@ -1292,6 +1356,287 @@ class _SpendingWarningSheetState extends ConsumerState<_SpendingWarningSheet> {
               const SizedBox(height: 18),
               FilledButton(
                 key: const ValueKey('spending_warning_save_btn'),
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.commonSave),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EditDisplayNameSheet extends ConsumerStatefulWidget {
+  const _EditDisplayNameSheet({required this.initialName});
+
+  final String initialName;
+
+  @override
+  ConsumerState<_EditDisplayNameSheet> createState() =>
+      _EditDisplayNameSheetState();
+}
+
+class _EditDisplayNameSheetState extends ConsumerState<_EditDisplayNameSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
+    final l10n = context.l10n;
+    setState(() => _submitting = true);
+    try {
+      await ref
+          .read(financeUiProvider.notifier)
+          .updateDisplayName(_nameController.text.trim());
+      if (!mounted) return;
+      AppAlert.success(context, l10n.profileDisplayNameUpdatedSnack);
+      Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      AppAlert.error(context, e.message);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = context.palette;
+    final l10n = context.l10n;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 22),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: palette.hairline,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.profileEditNameTitle,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                    tooltip: l10n.commonClose,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('edit_display_name_field'),
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: l10n.fieldFullName,
+                  prefixIcon: const Icon(Icons.person_outline_rounded),
+                ),
+                validator: (v) =>
+                    (v ?? '').trim().isEmpty ? l10n.validationEnterYourName : null,
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                key: const ValueKey('edit_display_name_save_btn'),
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.commonSave),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChangePasswordSheet extends ConsumerStatefulWidget {
+  const _ChangePasswordSheet();
+
+  @override
+  ConsumerState<_ChangePasswordSheet> createState() =>
+      _ChangePasswordSheetState();
+}
+
+class _ChangePasswordSheetState extends ConsumerState<_ChangePasswordSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _currentController = TextEditingController();
+  final _newController = TextEditingController();
+  final _confirmController = TextEditingController();
+  bool _obscure = true;
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _currentController.dispose();
+    _newController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
+    final l10n = context.l10n;
+    setState(() => _submitting = true);
+    try {
+      await ref.read(financeUiProvider.notifier).changePassword(
+            currentPassword: _currentController.text,
+            newPassword: _newController.text,
+          );
+      if (!mounted) return;
+      AppAlert.success(context, l10n.changePasswordSuccessSnack);
+      Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      AppAlert.error(context, e.message);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = context.palette;
+    final l10n = context.l10n;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, bottomInset + 22),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: palette.hairline,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.changePasswordTitle,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    icon: Icon(
+                      _obscure
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                    tooltip: _obscure
+                        ? l10n.showPasswordTooltip
+                        : l10n.hidePasswordTooltip,
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                    tooltip: l10n.commonClose,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('change_pw_current_field'),
+                controller: _currentController,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  labelText: l10n.changePasswordCurrentLabel,
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                ),
+                validator: (v) =>
+                    (v ?? '').isEmpty ? l10n.changePasswordCurrentLabel : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('change_pw_new_field'),
+                controller: _newController,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  labelText: l10n.changePasswordNewLabel,
+                  prefixIcon: const Icon(Icons.key_outlined),
+                ),
+                validator: (v) {
+                  if ((v ?? '').length < 8) {
+                    return l10n.changePasswordMinLengthError;
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('change_pw_confirm_field'),
+                controller: _confirmController,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  labelText: l10n.changePasswordConfirmLabel,
+                  prefixIcon: const Icon(Icons.check_circle_outline_rounded),
+                ),
+                validator: (v) {
+                  if (v != _newController.text) {
+                    return l10n.changePasswordMismatchError;
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                key: const ValueKey('change_pw_save_btn'),
                 onPressed: _submitting ? null : _submit,
                 child: _submitting
                     ? const SizedBox(

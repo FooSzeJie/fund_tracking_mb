@@ -189,7 +189,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
           paymentMethodId: 'sys-pm-tng',
           amount: 18.50,
           currency: 'MYR',
-          expenseDate: today,
+          expenseDate: seededExpenseDate(today, 0),
           title: 'Chicken rice & iced tea',
           note: 'Lunch near office',
         ),
@@ -200,7 +200,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
           paymentMethodId: 'sys-pm-credit',
           amount: 42.00,
           currency: 'MYR',
-          expenseDate: today.subtract(const Duration(days: 1)),
+          expenseDate: seededExpenseDate(today, 1),
           title: 'Dinner with colleagues',
           note: '',
         ),
@@ -211,7 +211,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
           paymentMethodId: 'sys-pm-debit',
           amount: 149.00,
           currency: 'MYR',
-          expenseDate: today.subtract(const Duration(days: 1)),
+          expenseDate: seededExpenseDate(today, 1),
           title: 'Mechanical keyboard switches',
           note: '',
         ),
@@ -222,7 +222,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
           paymentMethodId: 'sys-pm-credit',
           amount: 120.00,
           currency: 'MYR',
-          expenseDate: today.subtract(const Duration(days: 2)),
+          expenseDate: seededExpenseDate(today, 2),
           title: 'Unifi fiber internet',
           note: '',
         ),
@@ -233,7 +233,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
           paymentMethodId: 'sys-pm-tng',
           amount: 85.50,
           currency: 'MYR',
-          expenseDate: today.subtract(const Duration(days: 3)),
+          expenseDate: seededExpenseDate(today, 3),
           title: 'Grab & MRT commute',
           note: '',
         ),
@@ -244,7 +244,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
           paymentMethodId: 'sys-pm-credit',
           amount: 32.00,
           currency: 'MYR',
-          expenseDate: today.subtract(const Duration(days: 4)),
+          expenseDate: seededExpenseDate(today, 4),
           title: 'Indie RPG expansion',
           note: '',
         ),
@@ -255,7 +255,7 @@ class FakeFinanceApiClient implements FinanceApiClient {
           paymentMethodId: 'sys-pm-debit',
           amount: 180.00,
           currency: 'MYR',
-          expenseDate: today.subtract(const Duration(days: 5)),
+          expenseDate: seededExpenseDate(today, 5),
           title: 'Electricity & water bill',
           note: '',
         ),
@@ -274,6 +274,17 @@ class FakeFinanceApiClient implements FinanceApiClient {
         ),
       ]);
     }
+  }
+
+  /// Keeps seeded daily expenses inside the current calendar month even on
+  /// days 1–5 of a month, while still separating `today` and `yesterday`.
+  static DateTime seededExpenseDate(DateTime today, int daysAgo) {
+    final candidate = today.subtract(Duration(days: daysAgo));
+    final firstOfMonth = DateTime(today.year, today.month, 1);
+    if (daysAgo <= 1 && today.day == 1) {
+      return candidate;
+    }
+    return candidate.isBefore(firstOfMonth) ? firstOfMonth : candidate;
   }
 
   static const Map<String, double> _unitsPerMyr = {
@@ -1003,6 +1014,176 @@ class FakeFinanceApiClient implements FinanceApiClient {
     _expenses.removeWhere((e) => e.usageMode == 'GROUP' && e.groupId == groupId);
   }
 
+  final Map<String, Set<String>> _removedMembersByGroup = {};
+
+  @override
+  Future<void> removeOrLeaveGroupMember({
+    required String groupId,
+    required String userId,
+  }) async {
+    if (userId == _profile.id) {
+      _groups.removeWhere((g) => g.id == groupId);
+      _expenses.removeWhere((e) => e.usageMode == 'GROUP' && e.groupId == groupId);
+      return;
+    }
+    _removedMembersByGroup.putIfAbsent(groupId, () => <String>{}).add(userId);
+    final idx = _groups.indexWhere((g) => g.id == groupId);
+    if (idx >= 0) {
+      final g = _groups[idx];
+      _groups[idx] = GroupDto(
+        id: g.id,
+        name: g.name,
+        description: g.description,
+        mode: g.mode,
+        inviteCode: g.inviteCode,
+        currency: g.currency,
+        homeCurrency: g.homeCurrency,
+        budgetAmount: g.budgetAmount,
+        totalSpent: g.totalSpent,
+        remainingAmount: g.remainingAmount,
+        startDate: g.startDate,
+        endDate: g.endDate,
+        isArchived: g.isArchived,
+        ownerId: g.ownerId,
+        role: g.role,
+        memberCount: (g.memberCount - 1).clamp(1, 99),
+        createdAt: g.createdAt,
+        updatedAt: DateTime.now(),
+      );
+    }
+  }
+
+  @override
+  Future<List<ExpenseSplitDto>> settleExpenseMember({
+    required String groupId,
+    required String expenseId,
+    required String userId,
+    required bool settled,
+  }) async {
+    final idx = _expenses.indexWhere((e) => e.id == expenseId);
+    if (idx < 0) {
+      throw const ApiException(message: 'Expense not found', statusCode: 404);
+    }
+    final exp = _expenses[idx];
+    final grp = _groups.firstWhere((g) => g.id == groupId);
+    var splits = List<ExpenseSplitDto>.from(exp.splits);
+    if (splits.isEmpty) {
+      final removed = _removedMembersByGroup[groupId] ?? const <String>{};
+      final members = <(String, String)>[
+        (_profile.id, _profile.displayName),
+        if (grp.memberCount > 1 && !removed.contains('user-2'))
+          ('user-2', 'Mei Lin'),
+      ];
+      final total = exp.groupAmount ?? exp.amount;
+      final each = double.parse((total / members.length).toStringAsFixed(2));
+      splits = [
+        for (final m in members)
+          ExpenseSplitDto(
+            id: 'split-${++_idCounter}',
+            userId: m.$1,
+            displayName: m.$2,
+            shareAmount: each,
+            isSettled: false,
+          ),
+      ];
+    }
+    splits = splits
+        .map(
+          (s) => s.userId == userId
+              ? ExpenseSplitDto(
+                  id: s.id,
+                  userId: s.userId,
+                  displayName: s.displayName,
+                  shareAmount: s.shareAmount,
+                  isSettled: settled,
+                )
+              : s,
+        )
+        .toList();
+    _expenses[idx] = ExpenseDto(
+      id: exp.id,
+      usageMode: exp.usageMode,
+      groupId: exp.groupId,
+      paidByUserId: exp.paidByUserId,
+      paidByDisplayName: exp.paidByDisplayName,
+      categoryId: exp.categoryId,
+      categoryName: exp.categoryName,
+      categoryIconKey: exp.categoryIconKey,
+      categoryColorHex: exp.categoryColorHex,
+      paymentMethodId: exp.paymentMethodId,
+      paymentMethodName: exp.paymentMethodName,
+      paymentMethodIconKey: exp.paymentMethodIconKey,
+      amount: exp.amount,
+      currency: exp.currency,
+      exchangeRate: exp.exchangeRate,
+      baseCurrency: exp.baseCurrency,
+      baseAmount: exp.baseAmount,
+      groupCurrency: exp.groupCurrency,
+      groupAmount: exp.groupAmount,
+      expenseDate: exp.expenseDate,
+      title: exp.title,
+      note: exp.note,
+      splitMode: exp.splitMode,
+      splits: splits,
+    );
+    return splits;
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (currentPassword == 'wrongpass') {
+      throw const ApiException(
+        message: 'Current password is incorrect',
+        statusCode: 400,
+      );
+    }
+    _passwordsByEmail[_profile.email.toLowerCase()] = newPassword;
+  }
+
+  @override
+  Future<MonthlyTrendsDto> getMonthlyTrends({
+    int months = 6,
+    String? endMonth,
+  }) async {
+    final now = DateTime.now();
+    final anchor = DateTime(now.year, now.month, 1);
+    final points = <MonthlyTrendPointDto>[];
+    for (var i = months - 1; i >= 0; i--) {
+      final m = DateTime(anchor.year, anchor.month - i, 1);
+      final ym = '${m.year}-${m.month.toString().padLeft(2, '0')}';
+      final override = _monthlyOverrides[ym];
+      final baseRev = override?.amount ?? _profile.defaultMonthlyRevenue;
+      final extraInc = _incomes
+          .where((inc) => inc.incomeDate.year == m.year && inc.incomeDate.month == m.month)
+          .fold<double>(0.0, (s, inc) => s + inc.baseAmount);
+      final rev = baseRev + extraInc;
+      final spent = _expenses
+          .where(
+            (e) =>
+                e.usageMode == 'DAILY' &&
+                e.expenseDate.year == m.year &&
+                e.expenseDate.month == m.month,
+          )
+          .fold<double>(0.0, (s, e) => s + e.baseAmount);
+      final saved = rev - spent;
+      final rate = rev > 0 ? (saved / rev) * 100.0 : 0.0;
+      points.add(
+        MonthlyTrendPointDto(
+          month: ym,
+          monthlyRevenue: double.parse(rev.toStringAsFixed(2)),
+          isDefaultRevenue: override == null,
+          totalSpending: double.parse(spent.toStringAsFixed(2)),
+          totalSaved: double.parse(saved.toStringAsFixed(2)),
+          savingsRate: double.parse(rate.toStringAsFixed(1)),
+        ),
+      );
+    }
+    return MonthlyTrendsDto(currency: _profile.baseCurrency, points: points);
+  }
+
   @override
   Future<GroupSettlementDto> getGroupSettlements(String groupId) async {
     final group = _groups.firstWhere(
@@ -1016,14 +1197,18 @@ class FakeFinanceApiClient implements FinanceApiClient {
         .where((e) => e.usageMode == 'GROUP' && e.groupId == groupId)
         .toList();
 
+    final removed = _removedMembersByGroup[groupId] ?? const <String>{};
     final memberNames = <String, String>{
       _profile.id: _profile.displayName,
-      if (group.memberCount > 1) 'user-2': 'Mei Lin',
+      if (group.memberCount > 1 && !removed.contains('user-2')) 'user-2': 'Mei Lin',
     };
     final paidByUser = <String, double>{
       for (final id in memberNames.keys) id: 0.0,
     };
     final shareByUser = <String, double>{
+      for (final id in memberNames.keys) id: 0.0,
+    };
+    final settledAdjByUser = <String, double>{
       for (final id in memberNames.keys) id: 0.0,
     };
 
@@ -1045,7 +1230,14 @@ class FakeFinanceApiClient implements FinanceApiClient {
         sharedSpending += amt;
         if (e.splits.isNotEmpty) {
           for (final s in e.splits) {
-            shareByUser[s.userId] = (shareByUser[s.userId] ?? 0.0) + s.shareAmount;
+            shareByUser[s.userId] =
+                (shareByUser[s.userId] ?? 0.0) + s.shareAmount;
+            if (s.isSettled && s.userId != payerId) {
+              settledAdjByUser[s.userId] =
+                  (settledAdjByUser[s.userId] ?? 0.0) + s.shareAmount;
+              settledAdjByUser[payerId] =
+                  (settledAdjByUser[payerId] ?? 0.0) - s.shareAmount;
+            }
           }
         } else if (memberNames.isNotEmpty) {
           final equal = amt / memberNames.length;
@@ -1060,13 +1252,14 @@ class FakeFinanceApiClient implements FinanceApiClient {
     for (final entry in memberNames.entries) {
       final paid = double.parse((paidByUser[entry.key] ?? 0.0).toStringAsFixed(2));
       final share = double.parse((shareByUser[entry.key] ?? 0.0).toStringAsFixed(2));
+      final adj = settledAdjByUser[entry.key] ?? 0.0;
       members.add(
         MemberBalanceDto(
           userId: entry.key,
           displayName: entry.value,
           totalPaid: paid,
           totalShare: share,
-          netBalance: double.parse((paid - share).toStringAsFixed(2)),
+          netBalance: double.parse((paid - share + adj).toStringAsFixed(2)),
         ),
       );
     }

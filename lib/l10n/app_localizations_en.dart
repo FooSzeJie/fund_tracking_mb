@@ -1551,4 +1551,125 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanReceiptCandidatesLabel => 'Detected amounts (tap to switch)';
+
+  @override
+  String get groupSplitSettledBadge => 'Settled';
+
+  @override
+  String get groupSplitMarkSettled => 'Mark Paid';
+
+  @override
+  String get groupSplitMarkUnsettled => 'Undo';
+
+  @override
+  String get groupSplitSettledSnack => 'Split settlement updated';
+
+  @override
+  String get groupLeaveAction => 'Leave Group';
+
+  @override
+  String groupLeaveConfirmTitle(String name) {
+    return 'Leave \"$name\"?';
+  }
+
+  @override
+  String get groupLeaveConfirmBody =>
+      'You will no longer see this shared group or its expenses. You can rejoin later using the invitation number.';
+
+  @override
+  String get groupLeftSnack => 'Left group';
+
+  @override
+  String groupRemoveMemberTooltip(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String groupRemoveMemberConfirmTitle(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String get groupRemoveMemberConfirmBody =>
+      'Remove this member from the shared group? Existing expense history will remain intact.';
+
+  @override
+  String get groupMemberRemovedSnack => 'Member removed';
+
+  @override
+  String get groupFilterByPayer => 'Paid By';
+
+  @override
+  String get groupFilterSelectPayerTitle => 'Filter by Payer';
+
+  @override
+  String get groupFilterSearchPayerHint => 'Search member name...';
+
+  @override
+  String get homeSixMonthTrendTitle => '6-Month Trend';
+
+  @override
+  String get homeTrendRevenueLegend => 'Revenue';
+
+  @override
+  String get homeTrendSpendingLegend => 'Spending';
+
+  @override
+  String get homeTrendTapHint => 'Tap a month to view';
+
+  @override
+  String get exportCsvTooltip => 'Export CSV';
+
+  @override
+  String get exportCsvAction => 'Export CSV';
+
+  @override
+  String get exportCsvEmptySnack => 'No records to export in this view';
+
+  @override
+  String get exportCsvSuccessSnack => 'CSV ready to share';
+
+  @override
+  String get exportCsvFailedSnack => 'Unable to export CSV right now';
+
+  @override
+  String get profileEditNameTooltip => 'Edit display name';
+
+  @override
+  String get profileEditNameTitle => 'Edit Display Name';
+
+  @override
+  String get profileDisplayNameUpdatedSnack => 'Display name updated';
+
+  @override
+  String get profileSecuritySection => 'Account & Security';
+
+  @override
+  String get profileChangePassword => 'Change Password';
+
+  @override
+  String get profileChangePasswordSubtitle =>
+      'Update your account sign-in password';
+
+  @override
+  String get changePasswordTitle => 'Change Password';
+
+  @override
+  String get changePasswordCurrentLabel => 'Current Password';
+
+  @override
+  String get changePasswordNewLabel => 'New Password';
+
+  @override
+  String get changePasswordConfirmLabel => 'Confirm New Password';
+
+  @override
+  String get changePasswordMinLengthError =>
+      'Password must be at least 8 characters';
+
+  @override
+  String get changePasswordMismatchError => 'New passwords do not match';
+
+  @override
+  String get changePasswordSuccessSnack => 'Password updated successfully';
 }

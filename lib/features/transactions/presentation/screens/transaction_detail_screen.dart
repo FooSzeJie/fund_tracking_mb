@@ -459,22 +459,25 @@ class TransactionDetailScreen extends ConsumerWidget {
                                         expense.currency,
                                         linkedGroup.currency,
                                       ));
-                              final rows = <(String, double)>[];
+                              final rows =
+                                  <(String, String, double, bool)>[];
                               if (!isSelf) {
                                 if (expense.splits.isNotEmpty) {
                                   for (final s in expense.splits) {
                                     rows.add((
+                                      s.userId,
                                       s.displayName.isNotEmpty
                                           ? s.displayName
                                           : s.userId,
                                       s.shareAmount,
+                                      s.isSettled,
                                     ));
                                   }
                                 } else if (linkedGroup.members.isNotEmpty) {
                                   final equal =
                                       groupTotal / linkedGroup.members.length;
                                   for (final m in linkedGroup.members) {
-                                    rows.add((m.name, equal));
+                                    rows.add((m.userId, m.name, equal, false));
                                   }
                                 }
                               }
@@ -521,39 +524,172 @@ class TransactionDetailScreen extends ConsumerWidget {
                                         )
                                       else
                                         for (var i = 0; i < rows.length; i++) ...[
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 5,
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                Expanded(
-                                                  child: Text(
-                                                    rows[i].$1,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: theme
-                                                        .textTheme.bodyMedium
-                                                        ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w600,
+                                          Builder(
+                                            builder: (context) {
+                                              final uid = rows[i].$1;
+                                              final name = rows[i].$2;
+                                              final share = rows[i].$3;
+                                              final settled = rows[i].$4;
+                                              final isPayer = uid.isNotEmpty &&
+                                                  uid == expense.paidByUserId;
+                                              final canSettle = uid.isNotEmpty &&
+                                                  !isPayer &&
+                                                  (linkedGroup.isOwner ||
+                                                      uid == state.userId ||
+                                                      expense.paidByUserId ==
+                                                          state.userId);
+                                              return Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  vertical: 5,
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Row(
+                                                        children: [
+                                                          Flexible(
+                                                            child: Text(
+                                                              name,
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style: theme
+                                                                  .textTheme
+                                                                  .bodyMedium
+                                                                  ?.copyWith(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          if (settled) ...[
+                                                            const SizedBox(
+                                                              width: 6,
+                                                            ),
+                                                            Container(
+                                                              padding:
+                                                                  const EdgeInsets
+                                                                      .symmetric(
+                                                                horizontal: 6,
+                                                                vertical: 1.5,
+                                                              ),
+                                                              decoration:
+                                                                  BoxDecoration(
+                                                                color: palette
+                                                                    .savingsSoft,
+                                                                borderRadius:
+                                                                    BorderRadius
+                                                                        .circular(
+                                                                  5,
+                                                                ),
+                                                              ),
+                                                              child: Text(
+                                                                l10n.groupSplitSettledBadge,
+                                                                style: theme
+                                                                    .textTheme
+                                                                    .labelSmall
+                                                                    ?.copyWith(
+                                                                  fontSize: 10,
+                                                                  color: palette
+                                                                      .savings,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ],
+                                                      ),
                                                     ),
-                                                  ),
+                                                    const SizedBox(width: 8),
+                                                    AmountText(
+                                                      amount: share,
+                                                      currency:
+                                                          linkedGroup.currency,
+                                                      style: theme
+                                                          .textTheme.bodyMedium
+                                                          ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: settled
+                                                            ? palette.inkMuted
+                                                            : null,
+                                                      ),
+                                                    ),
+                                                    if (canSettle) ...[
+                                                      const SizedBox(width: 8),
+                                                      TextButton(
+                                                        key: ValueKey(
+                                                          'split_settle_btn_$uid',
+                                                        ),
+                                                        onPressed: () async {
+                                                          try {
+                                                            await ref
+                                                                .read(
+                                                                  financeUiProvider
+                                                                      .notifier,
+                                                                )
+                                                                .toggleExpenseMemberSettled(
+                                                                  groupId:
+                                                                      linkedGroup
+                                                                          .id,
+                                                                  expenseId:
+                                                                      expense
+                                                                          .id,
+                                                                  userId: uid,
+                                                                  settled:
+                                                                      !settled,
+                                                                );
+                                                            if (!context
+                                                                .mounted) {
+                                                              return;
+                                                            }
+                                                            AppAlert.success(
+                                                              context,
+                                                              l10n.groupSplitSettledSnack,
+                                                            );
+                                                          } on ApiException catch (e) {
+                                                            if (!context
+                                                                .mounted) {
+                                                              return;
+                                                            }
+                                                            AppAlert.error(
+                                                              context,
+                                                              e.message,
+                                                            );
+                                                          }
+                                                        },
+                                                        style: TextButton
+                                                            .styleFrom(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 8,
+                                                            vertical: 4,
+                                                          ),
+                                                          minimumSize:
+                                                              Size.zero,
+                                                          tapTargetSize:
+                                                              MaterialTapTargetSize
+                                                                  .shrinkWrap,
+                                                        ),
+                                                        child: Text(
+                                                          settled
+                                                              ? l10n
+                                                                  .groupSplitMarkUnsettled
+                                                              : l10n
+                                                                  .groupSplitMarkSettled,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
                                                 ),
-                                                const SizedBox(width: 8),
-                                                AmountText(
-                                                  amount: rows[i].$2,
-                                                  currency:
-                                                      linkedGroup.currency,
-                                                  style: theme
-                                                      .textTheme.bodyMedium
-                                                      ?.copyWith(
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
+                                              );
+                                            },
                                           ),
                                           if (i < rows.length - 1)
                                             const Divider(height: 8),

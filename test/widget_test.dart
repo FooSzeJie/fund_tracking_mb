@@ -11,6 +11,7 @@ import 'package:personal_finance_tracking_mobile/core/network/api_client.dart';
 import 'package:personal_finance_tracking_mobile/core/network/finance_api_service.dart';
 import 'package:personal_finance_tracking_mobile/core/services/receipt_scanner_service.dart';
 import 'package:personal_finance_tracking_mobile/core/storage/auth_session_storage.dart';
+import 'package:personal_finance_tracking_mobile/core/utils/csv_exporter.dart';
 import 'package:personal_finance_tracking_mobile/core/utils/currency_formatter.dart';
 
 import 'helpers/fake_finance_api_client.dart';
@@ -260,6 +261,12 @@ void main() {
     await tester.tap(find.text('中文'));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('偏好设置'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('偏好设置'), findsOneWidget);
     expect(find.text('首页'), findsOneWidget);
     expect(find.text('群组'), findsOneWidget);
@@ -739,7 +746,7 @@ void main() {
       5: 180.00,
     };
     final expectedWeekTotal = seededByDaysAgo.entries.where((e) {
-      final d = today.subtract(Duration(days: e.key));
+      final d = FakeFinanceApiClient.seededExpenseDate(today, e.key);
       return !d.isBefore(weekStart) && !d.isAfter(weekEnd);
     }).fold<double>(0, (sum, e) => sum + e.value);
     expect(
@@ -751,7 +758,7 @@ void main() {
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
     final expectedMonthTotal = seededByDaysAgo.entries.where((e) {
-      final d = today.subtract(Duration(days: e.key));
+      final d = FakeFinanceApiClient.seededExpenseDate(today, e.key);
       return d.year == anchorDate.year && d.month == anchorDate.month;
     }).fold<double>(0, (sum, e) => sum + e.value);
     expect(
@@ -1007,6 +1014,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('中文'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('偏好设置'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('偏好设置'), findsOneWidget);
 
@@ -2149,6 +2162,185 @@ Total Payable S\$ 45.80
     expect(parsedSg.currency, 'SGD');
     expect(parsedSg.merchantTitle, 'MARINA BAY CAFE');
     expect(parsedSg.date, DateTime(2026, 12, 25));
+    expect(parsedSg.suggestedCategoryName, 'Food & Beverage');
+
+    // 4. Chinese receipt (CNY + Chinese date + auto-suggest Food & Beverage & Credit Card)
+    const zhReceipt = '''
+电子小票
+海底捞火锅（广州店）
+2026年12月31日 19:20
+实付金额 ¥ 168.50
+信用卡支付
+''';
+    final parsedZh = ReceiptParser.parse(
+      zhReceipt,
+      allowedCurrencies: const ['MYR', 'CNY', 'JPY', 'SGD'],
+    );
+    expect(parsedZh.amount, 168.50);
+    expect(parsedZh.currency, 'CNY');
+    expect(parsedZh.merchantTitle, '海底捞火锅（广州店）');
+    expect(parsedZh.date, DateTime(2026, 12, 31));
+    expect(parsedZh.suggestedCategoryName, 'Food & Beverage');
+    expect(parsedZh.suggestedPaymentMethodName, 'Credit Card');
+    expect(parsedTng.suggestedPaymentMethodName, 'TNG');
+  });
+
+  testWidgets(
+      '6-Month Trend, CSV Export, Split Settlement, Payer Filter, Profile Name & Change Password work',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final fakeApi = FakeFinanceApiClient();
+    final stubCsv = _StubCsvShareService();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: authenticatedTestOverrides(
+          api: fakeApi,
+          extra: [csvShareServiceProvider.overrideWithValue(stubCsv)],
+        ),
+        child: const PersonalFinanceApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Home renders 6-Month Trend card
+    final homeScrollable = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('home_six_month_trend_card')),
+      250,
+      scrollable: homeScrollable.first,
+    );
+    expect(
+      find.byKey(const ValueKey('home_six_month_trend_card')),
+      findsOneWidget,
+    );
+
+    // 2. Activity CSV export calls shareCsv with RFC-4180 CSV content
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('activity_export_csv_btn')));
+    await tester.pumpAndSettle();
+    expect(stubCsv.lastFileName, startsWith('daily_activity_'));
+    expect(stubCsv.lastContent, contains('Chicken rice & iced tea'));
+
+    // 3. Shared Group: Mark Split Paid inside Expense Details + Paid By filter + CSV export
+    await tester.tap(find.text('Groups'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Singapore Trip 2026'));
+    await tester.pumpAndSettle();
+
+    final grpScroll = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Chilli crab dinner at Marina Bay'),
+      250,
+      scrollable: grpScroll.first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chilli crab dinner at Marina Bay'));
+    await tester.pumpAndSettle();
+
+    // Mark Mei Lin's split as Paid -> Settled badge appears
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('split_settle_btn_user-2')),
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('split_settle_btn_user-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Settled'), findsOneWidget);
+
+    // Return to Group Detail -> Suggested Settlement cleared & Export CSV works
+    await tester.scrollUntilVisible(
+      find.byType(BackButton),
+      -300,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('group_suggested_settlements')),
+      findsNothing,
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('group_detail_more_menu')),
+      -300,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('group_detail_more_menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export CSV'));
+    await tester.pumpAndSettle();
+    expect(stubCsv.lastFileName, contains('Singapore'));
+    expect(stubCsv.lastContent, contains('Share Pay'));
+
+    // 4. Profile: Edit Display Name & Change Password
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('profile_edit_name_btn')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('edit_display_name_field')),
+      'Jayden Foo',
+    );
+    await tester.tap(find.byKey(const ValueKey('edit_display_name_save_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Jayden Foo'), findsOneWidget);
+
+    final profileScroll = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('settings_change_password_tile')),
+      250,
+      scrollable: profileScroll.first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('settings_change_password_tile')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('change_pw_current_field')),
+      'oldpass123',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('change_pw_new_field')),
+      'newpass123',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('change_pw_confirm_field')),
+      'newpass123',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('change_pw_save_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('change_pw_save_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Password updated successfully'), findsOneWidget);
   });
 
   testWidgets(
@@ -2226,5 +2418,23 @@ class _StubReceiptScannerService implements ReceiptScannerService {
   }) async {
     lastSource = source;
     return result;
+  }
+}
+
+class _StubCsvShareService implements CsvShareService {
+  String? lastFileName;
+  String? lastContent;
+  String? lastSubject;
+
+  @override
+  Future<bool> shareCsv({
+    required String fileName,
+    required String content,
+    required String subject,
+  }) async {
+    lastFileName = fileName;
+    lastContent = content;
+    lastSubject = subject;
+    return true;
   }
 }

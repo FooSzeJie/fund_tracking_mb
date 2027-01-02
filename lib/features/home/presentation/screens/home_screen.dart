@@ -262,6 +262,13 @@ class HomeScreen extends ConsumerWidget {
                           ),
                         ),
 
+                        // 6-Month Revenue vs. Spending Trend Card
+                        const SizedBox(height: 18),
+                        _SixMonthTrendCard(
+                          state: state,
+                          onSelectMonth: notifier.selectMonth,
+                        ),
+
                         // Recent Daily Activity below the fold
                         if (recentDaily.isNotEmpty) ...[
                           const SizedBox(height: 18),
@@ -918,6 +925,239 @@ class _IndigoMonthlyHeader extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SixMonthTrendCard extends StatelessWidget {
+  const _SixMonthTrendCard({
+    required this.state,
+    required this.onSelectMonth,
+  });
+
+  final FinanceUiState state;
+  final ValueChanged<DateTime> onSelectMonth;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = context.palette;
+    final l10n = context.l10n;
+    final localeTag = context.localeTag;
+    final points = state.sixMonthTrends;
+    final maxValue = points.fold<double>(
+      1.0,
+      (m, p) {
+        final peak = p.revenue > p.spending ? p.revenue : p.spending;
+        return peak > m ? peak : m;
+      },
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: l10n.homeSixMonthTrendTitle,
+          trailingHint: l10n.homeTrendTapHint,
+        ),
+        const SizedBox(height: 10),
+        Card(
+          key: const ValueKey('home_six_month_trend_card'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    _TrendLegendDot(
+                      color: palette.savings,
+                      label: l10n.homeTrendRevenueLegend,
+                    ),
+                    const SizedBox(width: 14),
+                    _TrendLegendDot(
+                      color: theme.colorScheme.primary,
+                      label: l10n.homeTrendSpendingLegend,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 122,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (final point in points)
+                        Expanded(
+                          child: Builder(
+                            builder: (context) {
+                              final isSelected =
+                                  point.yearMonth == state.selectedMonthKey;
+                              final revFrac =
+                                  (point.revenue / maxValue).clamp(0.0, 1.0);
+                              final spentFrac =
+                                  (point.spending / maxValue).clamp(0.0, 1.0);
+                              final isOverspent = point.spending > point.revenue &&
+                                  point.revenue > 0;
+                              final shortMonth = DateFormat.MMM(localeTag)
+                                  .format(point.monthDate);
+                              final rateText = point.revenue > 0
+                                  ? '${point.savingsRate.round()}%'
+                                  : '—';
+
+                              return InkWell(
+                                key: ValueKey(
+                                  'trend_month_${point.yearMonth}',
+                                ),
+                                onTap: () => onSelectMonth(point.monthDate),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                    horizontal: 2,
+                                  ),
+                                  decoration: isSelected
+                                      ? BoxDecoration(
+                                          color: theme
+                                              .colorScheme.primaryContainer
+                                              .withValues(alpha: 0.55),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        )
+                                      : null,
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        rateText,
+                                        maxLines: 1,
+                                        style:
+                                            theme.textTheme.labelSmall?.copyWith(
+                                          fontSize: 10,
+                                          color: isOverspent
+                                              ? palette.expense
+                                              : palette.inkMuted,
+                                          fontWeight: isSelected
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Expanded(
+                                        child: Align(
+                                          alignment: Alignment.bottomCenter,
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            children: [
+                                              Container(
+                                                width: 10,
+                                                height: (68 * revFrac)
+                                                    .clamp(3.0, 68.0),
+                                                decoration: BoxDecoration(
+                                                  color: palette.savings
+                                                      .withValues(
+                                                    alpha: isSelected
+                                                        ? 0.95
+                                                        : 0.55,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(3),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 3),
+                                              Container(
+                                                width: 10,
+                                                height: (68 * spentFrac)
+                                                    .clamp(3.0, 68.0),
+                                                decoration: BoxDecoration(
+                                                  color: (isOverspent
+                                                          ? palette.expense
+                                                          : theme.colorScheme
+                                                              .primary)
+                                                      .withValues(
+                                                    alpha: isSelected
+                                                        ? 1.0
+                                                        : 0.65,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(3),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        shortMonth,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style:
+                                            theme.textTheme.labelSmall?.copyWith(
+                                          fontSize: 10.5,
+                                          color: isSelected
+                                              ? theme.colorScheme.primary
+                                              : palette.inkMuted,
+                                          fontWeight: isSelected
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TrendLegendDot extends StatelessWidget {
+  const _TrendLegendDot({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = context.palette;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: palette.inkMuted,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }

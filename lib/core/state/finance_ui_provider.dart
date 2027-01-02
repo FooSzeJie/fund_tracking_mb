@@ -469,6 +469,24 @@ class CategoryBreakdownEntry {
   final double percentage;
 }
 
+class MonthlyTrendPoint {
+  const MonthlyTrendPoint({
+    required this.yearMonth,
+    required this.monthDate,
+    required this.revenue,
+    required this.spending,
+    required this.saved,
+    required this.savingsRate,
+  });
+
+  final String yearMonth;
+  final DateTime monthDate;
+  final double revenue;
+  final double spending;
+  final double saved;
+  final double savingsRate;
+}
+
 class FinanceUiState {
   const FinanceUiState({
     required this.isAuthenticated,
@@ -776,6 +794,41 @@ class FinanceUiState {
         .where((e) => e.scope == ExpenseScope.group && e.groupId == groupId)
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  /// Computes the 6-month spending, revenue, and savings trend ending at [selectedMonth].
+  List<MonthlyTrendPoint> get sixMonthTrends {
+    final points = <MonthlyTrendPoint>[];
+    for (var i = 5; i >= 0; i--) {
+      final monthDate = DateTime(selectedMonth.year, selectedMonth.month - i, 1);
+      final ym = yearMonthKey(monthDate);
+      final baseRev = monthlyRevenues[ym]?.amount ?? defaultMonthlyRevenue;
+      final extraInc = incomes
+          .where((inc) => yearMonthKey(inc.date) == ym)
+          .fold<double>(0.0, (sum, inc) => sum + inc.baseAmount);
+      final rev = baseRev + extraInc;
+      final spent = expenses
+          .where(
+            (e) =>
+                e.scope == ExpenseScope.daily &&
+                e.date.year == monthDate.year &&
+                e.date.month == monthDate.month,
+          )
+          .fold<double>(0.0, (sum, e) => sum + e.baseAmount);
+      final saved = rev - spent;
+      final rate = rev > 0 ? (saved / rev) * 100.0 : 0.0;
+      points.add(
+        MonthlyTrendPoint(
+          yearMonth: ym,
+          monthDate: monthDate,
+          revenue: rev,
+          spending: spent,
+          saved: saved,
+          savingsRate: rate,
+        ),
+      );
+    }
+    return points;
   }
 
   /// Total spent in a group denominated in the group's own currency (e.g., SGD / JPY).
@@ -2601,6 +2654,10 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
               categoryId: e.categoryId,
               paymentMethodId: e.paymentMethodId,
               groupId: e.groupId,
+              paidByUserId: e.paidByUserId,
+              paidByDisplayName: e.paidByDisplayName,
+              splitMode: e.splitMode,
+              splits: e.splits,
               date: e.date,
               title: e.title,
               note: e.note,
@@ -2800,6 +2857,97 @@ class FinanceUiNotifier extends Notifier<FinanceUiState> {
       groups: reindexed,
       groupSortMode: GroupSortMode.customOrder,
     );
+  }
+
+  Future<void> updateDisplayName(String displayName) async {
+    final trimmed = displayName.trim();
+    if (trimmed.isEmpty) return;
+    final updated = await _api.updateMe(displayName: trimmed);
+    state = state.copyWith(userName: updated.displayName);
+    await ref.read(authSessionStorageProvider).saveSession(
+          StoredAuthSession(
+            isAuthenticated: state.isAuthenticated,
+            userId: state.userId,
+            userName: updated.displayName,
+            userEmail: state.userEmail,
+            accessToken: state.accessToken,
+            refreshToken: state.refreshToken,
+          ),
+        );
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) {
+    return _api.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+  }
+
+  Future<void> leaveGroup(String groupId) async {
+    final uid = state.userId;
+    if (uid == null || uid.isEmpty) return;
+    await _api.removeOrLeaveGroupMember(groupId: groupId, userId: uid);
+    _groupUiMeta.remove(groupId);
+    state = state.copyWith(
+      groups: state.groups.where((g) => g.id != groupId).toList(),
+      expenses: state.expenses
+          .where((e) => !(e.scope == ExpenseScope.group && e.groupId == groupId))
+          .toList(),
+    );
+    unawaited(_persistSnapshot());
+  }
+
+  Future<void> removeGroupMember({
+    required String groupId,
+    required String userId,
+  }) async {
+    await _api.removeOrLeaveGroupMember(groupId: groupId, userId: userId);
+    await _refreshGroupSettlements(groupId);
+  }
+
+  Future<void> toggleExpenseMemberSettled({
+    required String groupId,
+    required String expenseId,
+    required String userId,
+    required bool settled,
+  }) async {
+    final updatedSplits = await _api.settleExpenseMember(
+      groupId: groupId,
+      expenseId: expenseId,
+      userId: userId,
+      settled: settled,
+    );
+    final entries = updatedSplits.map(ExpenseSplitEntry.fromDto).toList();
+    state = state.copyWith(
+      expenses: state.expenses.map((e) {
+        if (e.id != expenseId) return e;
+        return ExpenseItem(
+          id: e.id,
+          scope: e.scope,
+          amount: e.amount,
+          currency: e.currency,
+          exchangeRate: e.exchangeRate,
+          baseAmount: e.baseAmount,
+          groupAmount: e.groupAmount,
+          categoryId: e.categoryId,
+          paymentMethodId: e.paymentMethodId,
+          groupId: e.groupId,
+          paidByUserId: e.paidByUserId,
+          paidByDisplayName: e.paidByDisplayName,
+          splitMode: e.splitMode,
+          splits: entries,
+          date: e.date,
+          title: e.title,
+          note: e.note,
+          categorySnapshot: e.categorySnapshot,
+          paymentMethodSnapshot: e.paymentMethodSnapshot,
+        );
+      }).toList(),
+    );
+    await _refreshGroupSettlements(groupId);
   }
 
   void moveGroupBy(String groupId, int delta) {

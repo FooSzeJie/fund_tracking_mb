@@ -50,3 +50,8 @@ app.*.map.json
 # Local / Production environment overrides (keep env/dev.json & env/prod.json.example tracked)
 env/prod.json
 env/*.local.json
+
+# Android release signing secrets (keep android/key.properties.example tracked)
+android/key.properties
+*.jks
+*.keystore

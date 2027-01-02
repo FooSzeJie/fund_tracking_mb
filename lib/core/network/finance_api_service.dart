@@ -702,6 +702,56 @@ class CurrencyConversionDto {
   }
 }
 
+class MonthlyTrendPointDto {
+  const MonthlyTrendPointDto({
+    required this.month,
+    required this.monthlyRevenue,
+    required this.isDefaultRevenue,
+    required this.totalSpending,
+    required this.totalSaved,
+    required this.savingsRate,
+  });
+
+  final String month;
+  final double monthlyRevenue;
+  final bool isDefaultRevenue;
+  final double totalSpending;
+  final double totalSaved;
+  final double savingsRate;
+
+  factory MonthlyTrendPointDto.fromJson(Map<String, dynamic> json) {
+    return MonthlyTrendPointDto(
+      month: (json['month'] as String? ?? '').trim(),
+      monthlyRevenue: (json['monthlyRevenue'] as num? ?? 0).toDouble(),
+      isDefaultRevenue: json['isDefaultRevenue'] as bool? ?? true,
+      totalSpending: (json['totalSpending'] as num? ?? 0).toDouble(),
+      totalSaved: (json['totalSaved'] as num? ?? 0).toDouble(),
+      savingsRate: (json['savingsRate'] as num? ?? 0).toDouble(),
+    );
+  }
+}
+
+class MonthlyTrendsDto {
+  const MonthlyTrendsDto({
+    required this.currency,
+    required this.points,
+  });
+
+  final String currency;
+  final List<MonthlyTrendPointDto> points;
+
+  factory MonthlyTrendsDto.fromJson(Map<String, dynamic> json) {
+    final rawPoints = json['points'] as List<dynamic>? ?? const [];
+    return MonthlyTrendsDto(
+      currency: (json['currency'] as String? ?? 'MYR').toUpperCase(),
+      points: rawPoints
+          .whereType<Map<String, dynamic>>()
+          .map(MonthlyTrendPointDto.fromJson)
+          .toList(),
+    );
+  }
+}
+
 class BootstrapDto {
   const BootstrapDto({
     required this.profile,
@@ -829,6 +879,11 @@ abstract class FinanceApiClient {
     required String newPassword,
   });
 
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
   Future<UserProfileDto> getMe();
 
   Future<UserProfileDto> updateMe({
@@ -952,7 +1007,21 @@ abstract class FinanceApiClient {
 
   Future<void> deleteGroup(String groupId);
 
+  Future<void> removeOrLeaveGroupMember({
+    required String groupId,
+    required String userId,
+  });
+
+  Future<List<ExpenseSplitDto>> settleExpenseMember({
+    required String groupId,
+    required String expenseId,
+    required String userId,
+    required bool settled,
+  });
+
   Future<GroupSettlementDto> getGroupSettlements(String groupId);
+
+  Future<MonthlyTrendsDto> getMonthlyTrends({int months = 6, String? endMonth});
 
   Future<ExchangeRatesDto> getExchangeRates({String? base});
 
@@ -1199,6 +1268,21 @@ class DioFinanceApiClient implements FinanceApiClient {
           },
         );
         return ResetPasswordResultDto.fromJson(res.data ?? const {});
+      });
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) =>
+      _guard(() async {
+        await _dio.post<void>(
+          '/auth/change-password',
+          data: {
+            'currentPassword': currentPassword,
+            'newPassword': newPassword,
+          },
+        );
       });
 
   @override
@@ -1581,11 +1665,57 @@ class DioFinanceApiClient implements FinanceApiClient {
       });
 
   @override
+  Future<void> removeOrLeaveGroupMember({
+    required String groupId,
+    required String userId,
+  }) =>
+      _guard(() async {
+        await _dio.delete<void>('/groups/$groupId/members/$userId');
+      });
+
+  @override
+  Future<List<ExpenseSplitDto>> settleExpenseMember({
+    required String groupId,
+    required String expenseId,
+    required String userId,
+    required bool settled,
+  }) =>
+      _guard(() async {
+        final res = await _dio.post<List<dynamic>>(
+          '/groups/$groupId/expenses/$expenseId/settle-member',
+          data: {
+            'userId': userId,
+            'settled': settled,
+          },
+        );
+        return (res.data ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(ExpenseSplitDto.fromJson)
+            .toList();
+      });
+
+  @override
   Future<GroupSettlementDto> getGroupSettlements(String groupId) =>
       _guard(() async {
         final res =
             await _dio.get<Map<String, dynamic>>('/groups/$groupId/settlements');
         return GroupSettlementDto.fromJson(res.data!);
+      });
+
+  @override
+  Future<MonthlyTrendsDto> getMonthlyTrends({
+    int months = 6,
+    String? endMonth,
+  }) =>
+      _guard(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          '/reports/monthly-trends',
+          queryParameters: {
+            'months': months,
+            if (endMonth != null && endMonth.isNotEmpty) 'endMonth': endMonth,
+          },
+        );
+        return MonthlyTrendsDto.fromJson(res.data ?? const {});
       });
 
   @override
