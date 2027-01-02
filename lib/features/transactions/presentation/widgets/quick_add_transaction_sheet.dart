@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
@@ -417,12 +418,40 @@ class _QuickAddExpenseSheetState extends ConsumerState<QuickAddExpenseSheet> {
         if (result.date != null) {
           _date = result.date!;
         }
+        if (result.suggestedCategoryName != null) {
+          final target = result.suggestedCategoryName!.toLowerCase();
+          for (final cat in state.categories) {
+            if (cat.name.toLowerCase() == target) {
+              _categoryId = cat.id;
+              break;
+            }
+          }
+        }
+        if (result.suggestedPaymentMethodName != null) {
+          final target = result.suggestedPaymentMethodName!.toLowerCase();
+          for (final pm in state.paymentMethods) {
+            if (pm.name.toLowerCase() == target) {
+              _paymentMethodId = pm.id;
+              break;
+            }
+          }
+        }
       });
 
       AppAlert.success(context, l10n.scanReceiptFilledSnack);
-    } catch (_) {
+    } on PlatformException catch (e) {
       if (mounted) {
-        AppAlert.error(context, l10n.scanReceiptFailedSnack);
+        final detail = (e.message ?? e.code).trim();
+        AppAlert.error(
+          context,
+          detail.isNotEmpty
+              ? '${l10n.scanReceiptFailedSnack} ($detail)'
+              : l10n.scanReceiptFailedSnack,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        AppAlert.error(context, '${l10n.scanReceiptFailedSnack} ($e)');
       }
     } finally {
       if (mounted) setState(() => _scanningReceipt = false);
